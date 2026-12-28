@@ -1,74 +1,77 @@
 {
-"update_url": "https://clients2.google.com/service/update2/crx",
-
-   "background": {
-        "service_worker": "scripts/background.js",
-        "scripts": ["scripts/genlib.js", "scripts/background.js"]
-    },
+  "background": {
+    "service_worker": "scripts/background.js"
+  },
   "commands": {
     "desktop-text-capture-instant": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+I",
-        "mac": "Command+Shift+I"
-      },
       "description": "Desktop Text Capture (Instant)"
     },
     "desktop-text-capture-3s-delay": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+U",
-        "mac": "Command+Shift+U"
-      },
       "description": "Desktop Text Capture (3s delay)"
     },
     "get-image-from-clipboard": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+C",
-        "mac": "Command+Shift+C"
-      },
       "description": "Get image from clipboard"
     }
-    
-    
-},
-   "action": {
-      "default_icon": {
-         "128": "images/copyfish-128.png",
-         "16": "images/copyfish-16.png",
-         "32": "images/copyfish-32.png",
-         "48": "images/copyfish-48.png"
-      },
-      "default_title": "__MSG_appName__"
-   },
-   "default_locale": "en",
-   "description": "__MSG_appDescription__",
-   "icons": {
-      "128": "images/copyfish-128.png",
+  },
+  "action": {
+    "default_icon": {
       "16": "images/copyfish-16.png",
       "32": "images/copyfish-32.png",
-      "48": "images/copyfish-48.png"
-   },
-   
-   "browser_specific_settings": {
-      "gecko": {
-         "id": "copyfish@a9t9.com",
-         "data_collection_permissions": {
-            "required": ["none"],
-            "optional": []
-         }
-      }
-   },
-   "manifest_version": 3,
-   "name": "__MSG_appName__",
-   "options_ui": {
-      "open_in_tab": true,
-      "page": "options.html"
-   },
-   "permissions": [ "contextMenus", "activeTab", "scripting","storage", "notifications", "nativeMessaging", "clipboardRead", "clipboardWrite", "offscreen" ],
-
-   "short_name": "__MSG_appShortName__",
-   "version": "7.0.16",
-    "web_accessible_resources": [ {
-      "matches": [ "\u003Call_urls>" ],
-      "resources": ["message-dialog.html", "dialog.html", "config/config.json", "images/gear.png", "images/outside.png", "images/close.png", "images/translate.png", "images/deepl.jpg", "images/copyfish-32.png"]
-   } ]
+      "48": "images/copyfish-48.png",
+      "128": "images/copyfish-128.png"
+    },
+    "default_title": "Copyfish Quick Translate"
+  },
+  "default_locale": "en",
+  "description": "Personal Copyfish fork: capture one rectangle with XModule2, read it with Engine 3, and open one reusable Google Translate popup.",
+  "icons": {
+    "16": "images/copyfish-16.png",
+    "32": "images/copyfish-32.png",
+    "48": "images/copyfish-48.png",
+    "128": "images/copyfish-128.png"
+  },
+  "manifest_version": 3,
+  "name": "Copyfish Quick Translate (Personal)",
+  "options_ui": {
+    "open_in_tab": true,
+    "page": "options.html"
+  },
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting",
+    "storage",
+    "notifications",
+    "nativeMessaging",
+    "clipboardRead",
+    "clipboardWrite",
+    "offscreen",
+    "system.display"
+  ],
+  "short_name": "Quick Translate",
+  "version": "7.0.16.1",
+  "web_accessible_resources": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "resources": [
+        "message-dialog.html",
+        "dialog.html",
+        "config/config.json",
+        "images/gear.png",
+        "images/outside.png",
+        "images/close.png",
+        "images/translate.png",
+        "images/deepl.jpg",
+        "images/copyfish-32.png"
+      ]
+    }
+  ],
+  "version_name": "7.0.16 + personal Quick Translate",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArRpNlMWDAeGdpFJzBbAufhRldMghV8hXXybcuxIvjVHwzKwI2fslowAhC/BZeMZfJbJxW5uoHl5eOU8JD/ftixuxSPjtf30HgaWnLXLYMEw9hTYet4+teDP8ycsfO6mYnZtqGA9+/6ZsfBsupr0OYXTrViBMfZ5TofTaANuDbljq6a8CuTipyf+r+7ImpWexawXP7EfF2jkDLTLuDlts4ISMjVtwhA9hQ46J7ctQVZ04REedKdvjCKB5agwgzCQcQwwoDfudJLDqVxFZGuluw9hlC/tOL0cvRJgV6Rhd6B08eM22yOCEtecWuW4OzJOTG4u2/qb18xqHwNgqoZKrGQIDAQAB",
+  "host_permissions": [
+    "https://apipro1.ocr.space/*",
+    "https://apipro2.ocr.space/*"
+  ]
 }
