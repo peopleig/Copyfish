@@ -191,11 +191,13 @@
 	font-size: 16px;
 	font-weight: normal;
 	font-variant: normal;
-	right: 2%;
+	right: 0;
 	width: 57%;
 	max-width: 1020px;
 	min-height: 200px;
-	min-width: 590px;
+	/* small captures get small windows; below ~560px footer width the
+	   buttons collapse to icons (container queries below) */
+	min-width: 340px;
 	position: fixed;
 	/*.transition-bottom();*/
 	transition: all 0.25 ease;
@@ -245,8 +247,9 @@
 	padding: 0;
 	margin: 0;
 	min-width: initial;
-	min-height: 45px;
-	height: 45px;
+	/* 36px header on the same 8px/30px rhythm as the footer controls */
+	min-height: 36px;
+	height: 36px;
 	box-sizing: border-box;
 	overflow: hidden;
 	box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
@@ -260,21 +263,30 @@
 	/*padding: @header-padding; */
 	border-radius: 10px 10px 0 0;
 	font-weight: bold;
-	font-size: 20px;
-	padding: 15px 0 8px 15px;
+	font-size: 15px;
+	line-height: 20px;
+	padding: 8px 0 8px 12px;
 	margin: 0;
 	white-space: nowrap;
 	overflow: hidden;
+	box-sizing: border-box;
 }
 
 .ocrext-wrapper header.ocrext-header .ocrext-title .ocrext-settings-link {
 	display: inline-block;
 	float: right;
-	margin: -4px 25px 0 0;
+	margin: 1px 16px 0 0;
 	padding: 0;
-	height: 24px;
-	width: 24px;
+	height: 18px;
+	width: 18px;
 	/*background: url('chrome-extension://__MSG_@@extension_id__/images/gear.png');*/
+}
+
+/* header icons scale with their 18px links */
+.ocrext-wrapper header.ocrext-header .ocrext-title a svg {
+	width: 100%;
+	height: 100%;
+	display: block;
 }
 
 .tabs-container .ocrext-btn {
@@ -392,11 +404,11 @@
 .ocrext-wrapper header.ocrext-header .ocrext-title .ocrext-open-tab-link {
 	display: inline-block;
 	float: right;
-	margin: -4px 25px 0 0;
+	margin: 1px 16px 0 0;
 	padding: 0;
-	height: 24px;
-	width: 24px;
-	background-size: 20px !important;
+	height: 18px;
+	width: 18px;
+	background-size: 16px !important;
 	background-repeat: no-repeat !important;
 	background-position: center !important;
 	/*background: url('chrome-extension://__MSG_@@extension_id__/images/outside.png');*/
@@ -405,10 +417,10 @@
 .ocrext-wrapper header.ocrext-header .ocrext-title .ocrext-closeToolbar-link {
 	display: inline-block;
 	float: right;
-	margin: -4px 25px 0 0;
+	margin: 1px 16px 0 0;
 	padding: 0;
-	height: 24px;
-	width: 24px;
+	height: 18px;
+	width: 18px;
 	/*background: url('chrome-extension://__MSG_@@extension_id__/images/close.png');*/
 }
 
@@ -425,7 +437,8 @@
 }
 
 .ocrext-wrapper .ocrext-content {
-	padding: 5px 10px 10px 10px;
+	/* 8px/12px spacing rhythm throughout the window */
+	padding: 8px 12px 12px 12px;
 	/*Canvas container*/
 	/*Ouput Container*/
 	/*Bottom buttons container*/
@@ -435,8 +448,8 @@
 
 .ocrext-wrapper .ocrext-content .ocrext-canvas-container {
 	position: relative;
-	margin: 2px auto 4px auto;
-	min-width: 370px;
+	margin: 0 auto 8px auto;
+	min-width: 0;
 	max-height: 200px;
 	width: 100%;
 	overflow: auto;
@@ -447,7 +460,8 @@
 }
 
 .ocrext-wrapper .ocrext-content .ocrext-canvas-container #ocrext-can {
-	margin: 5px 9px;
+	/* thin rim only - the image is the content, not a framed exhibit */
+	margin: 2px;
 	display: block;
 	cursor: pointer;
 }
@@ -594,7 +608,7 @@
     }
 
     .ocrext-wrapper .ocrext-content .ocrext-ocr-output .ocrext-grid:last-child {
-    	margin: 14px auto 0 auto;
+    	margin: 12px auto 0 auto;
     }
 
     .ocrext-wrapper .ocrext-content .ocrext-ocr-output .ocrext-cell {
@@ -605,12 +619,17 @@
           } */
       }
 
+      /* the "OCR Result (language)" label column is gone - just the blue
+         separator line remains (the language shows as a tooltip on the
+         result box) */
       .ocrext-wrapper .ocrext-content .ocrext-ocr-output .ocrext-cell.ocrext-cell-small {
-      	width: 13%;
+      	display: none;
       }
 
       .ocrext-wrapper .ocrext-content .ocrext-ocr-output .ocrext-cell.ocrext-cell-large {
-      	width: 87%;
+      	width: 100%;
+      	box-sizing: border-box;
+      	border-left: 2px solid #2196f3;
       }
 
       .ocrext-wrapper .ocrext-content .ocrext-ocr-output h5.ocrext-label {
@@ -652,8 +671,14 @@
 
       .ocrext-wrapper .ocrext-content .ocrext-ocr-output textarea.ocrext-result {
       	width: 100%;
-      	height: 110px;
-      	margin: 5px 0 0 15px;
+      	box-sizing: border-box;
+      	/* auto-sized to the OCR result by cs.js - no big empty box below
+      	   short results */
+      	height: 40px;
+      	min-height: 40px;
+      	max-height: 170px;
+      	margin: 0 0 0 12px;
+      	padding: 6px 8px;
       	resize: none;
       }
 
@@ -720,7 +745,10 @@
       	display: flex;
       	flex-direction: row;
       	align-items: center;
-      	justify-content: flex-end;
+      	justify-content: flex-start;
+      	/* free the engine dropdown from the rigid 3-col grid width */
+      	width: auto;
+      	flex: 0 0 auto;
       }
 
       /* Custom engine dropdown */
@@ -737,8 +765,135 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 0 16px;
+        padding: 0 12px;
         margin-bottom: 0;
+        /* same height as the action buttons so the footer row lines up */
+        height: 30px;
+        line-height: 30px;
+        font-size: 12px;
+        /* same outlined-blue frame as the secondary action buttons */
+        background: #ffffff;
+        color: #1976d2;
+        border: 1px solid #90caf9;
+        box-shadow: none;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn:hover {
+        background: #e3f2fd;
+        border-color: #2196f3;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn svg {
+        width: 14px;
+        height: 14px;
+        flex: 0 0 auto;
+      }
+
+      /* engine switch re-runs the OCR: chip icon swaps for a spinning refresh */
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn .ocrext-engine-icon-spin {
+        display: none;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn.ocrext-engine-busy .ocrext-engine-icon-idle {
+        display: none;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn.ocrext-engine-busy .ocrext-engine-icon-spin {
+        display: block;
+        color: #2196f3;
+        animation: ocrext-spin 0.8s linear infinite;
+      }
+
+      @keyframes ocrext-spin {
+        to { transform: rotate(360deg); }
+      }
+
+      /* Redo OCR: its refresh icon spins in place while the run is active */
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-ocr-sendocr.ocrext-busy svg {
+        animation: ocrext-spin 0.8s linear infinite;
+      }
+
+      /* OCR-in-progress scan beam: a translucent blue band sweeps down the
+         captured image, photocopier-style. Gated on .ocrext-processing on
+         the wrapper (added in disableContent, removed in enableContent and
+         reset). The band lives in a full-height ::after and travels its own
+         height (-100% -> 100%), so it fully enters and leaves the box. */
+      .ocrext-wrapper .ocrext-content .ocrext-canvas-container::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        opacity: 0;
+        background: linear-gradient(to bottom,
+          rgba(33, 150, 243, 0) 38%,
+          rgba(33, 150, 243, 0.20) 47%,
+          rgba(25, 118, 210, 0.45) 50%,
+          rgba(33, 150, 243, 0.20) 53%,
+          rgba(33, 150, 243, 0) 62%);
+        transform: translateY(-100%);
+      }
+
+      .ocrext-wrapper.ocrext-processing .ocrext-content .ocrext-canvas-container::after {
+        opacity: 1;
+        animation: ocrext-scan-sweep 1.5s linear infinite;
+      }
+
+      @keyframes ocrext-scan-sweep {
+        from { transform: translateY(-100%); }
+        to { transform: translateY(100%); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ocrext-wrapper.ocrext-processing .ocrext-content .ocrext-canvas-container::after {
+          animation: none;
+          opacity: 0;
+        }
+      }
+
+      /* Narrow window: collapse the action buttons to icons so the footer
+         stays ON ONE LINE instead of wrapping to a second row. Tooltips
+         (title attributes) carry the labels. The class is toggled by
+         _fitFooterButtons() in cs.js, which measures whether the full
+         labels actually fit - no guessed fixed breakpoint. */
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-icons-only .ocrext-btn-container button.ocrext-btn .ocrext-btn-text {
+        display: none;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-icons-only .ocrext-btn-container button.ocrext-btn {
+        /* also beats the JS width lock from the Copied state */
+        min-width: 0 !important;
+        padding: 0 8px;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-icons-only,
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-icons-only .ocrext-btn-container {
+        flex-wrap: nowrap;
+      }
+
+      /* measurement helper: one line at natural widths so scrollWidth
+         reveals whether the labeled buttons would fit */
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-measure,
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-measure .ocrext-btn-container {
+        flex-wrap: nowrap;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-measure .ocrext-quickselect-btn-container,
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-measure .ocrext-btn-container button.ocrext-btn {
+        flex-shrink: 0;
+      }
+
+      /* Even narrower: the engine dropdown becomes chip + caret only */
+      @container (max-width: 400px) {
+        .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn-label {
+          display: none;
+        }
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn-arrow {
+        opacity: 0.7;
       }
 
       .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn-arrow {
@@ -813,20 +968,147 @@
 
       .ocrext-wrapper .ocrext-content .ocrext-footer {
       	align-items: center;
+      	flex-wrap: wrap;
+      	row-gap: 6px;
+      	/* width container for the icon-only collapse of the buttons */
+      	container-type: inline-size;
       }
 
       .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container {
-      	/*float: right;*/
       	display: flex;
       	flex-direction: row;
-      	justify-content: space-around;
+      	justify-content: flex-end;
       	align-items: center;
+      	flex-wrap: wrap;
+      	gap: 8px;
+      	/* free the buttons from the rigid 9-col grid width so nothing
+      	   overflows the window border; rows wrap instead */
+      	width: auto;
+      	flex: 1 1 auto;
+      	min-width: 0;
       }
 
       .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn {
-      	margin-bottom: 5px;
-      	/*margin-right:15px;*/
-      	padding: 0 16px;
+      	margin: 0;
+      	padding: 0 10px;
+      	white-space: nowrap;
+      	/* shrink before wrapping or overflowing */
+      	flex: 0 1 auto;
+      	min-width: 0;
+      	overflow: hidden;
+      	text-overflow: ellipsis;
+      	font-size: 12px;
+      	height: 30px;
+      	line-height: 30px;
+      	display: inline-flex;
+      	align-items: center;
+      	justify-content: center;
+      	gap: 6px;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn svg {
+      	width: 14px;
+      	height: 14px;
+      	flex: 0 0 auto;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn .ocrext-btn-text {
+      	overflow: hidden;
+      	text-overflow: ellipsis;
+      }
+
+      /* visual hierarchy: quiet outlined secondaries, one filled primary.
+         Palette stays in the window's Material-blue family. */
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn {
+      	background: #ffffff;
+      	color: #1976d2;
+      	border: 1px solid #90caf9;
+      	box-shadow: none;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn:hover {
+      	background: #e3f2fd;
+      	border-color: #2196f3;
+      }
+
+      /* the primary action: brand blue, like the header */
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy {
+      	background: #2196f3;
+      	color: #ffffff;
+      	border: 1px solid #2196f3;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy:hover {
+      	background: #1e88e5;
+      	border-color: #1e88e5;
+      }
+
+      /* success state after (auto-)copy */
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied {
+      	background: #43a047;
+      	border-color: #43a047;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied:hover {
+      	background: #388e3c;
+      	border-color: #388e3c;
+      }
+
+      /* Copied feedback that survives the icons-only collapse: with the
+         label span hidden, the green tint alone is easy to miss - so every
+         copy (manual AND auto-copy) pops the button once, and at icon size
+         the clipboard icon is swapped for a checkmark while the state
+         lasts. The class is removed before each new OCR (cs.js), so
+         re-adding it replays the animation on every auto-copy. */
+      @keyframes ocrext-copy-pop {
+      	0% { transform: scale(1); }
+      	40% { transform: scale(1.35); }
+      	100% { transform: scale(1); }
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied {
+      	animation: ocrext-copy-pop 0.45s ease;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-icons-only .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied svg {
+      	display: none;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer.ocrext-icons-only .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied::after {
+      	content: '\2713';
+      	font-weight: bold;
+      	font-size: 15px;
+      	line-height: 1;
+      }
+
+      /* subtle per-action identity (same hues as the screencapture tab):
+         Recapture slate, Redo OCR teal */
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture {
+      	color: #546e7a;
+      	border-color: #b0bec5;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture:hover {
+      	background: #eceff1;
+      	border-color: #78909c;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr {
+      	color: #00838f;
+      	border-color: #80deea;
+      }
+
+      .ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr:hover {
+      	background: #e0f7fa;
+      	border-color: #00acc1;
+      }
+
+      /* auto-hide: quick slide-away before the window closes */
+      .ocrext-wrapper.ocrext-slide-out {
+      	transition: transform 0.25s ease-in, opacity 0.25s ease-in;
+      	transform: translateY(24px);
+      	opacity: 0;
+      	pointer-events: none;
       }
 
       .ocrext-wrapper .ocrext-content.ocrext-disabled .ocrext-canvas-container #ocrext-can {
@@ -837,9 +1119,24 @@
       	color: #d9534f;
       }
 
+      /* Stage 2: minimized — the wrapper's 200px min-height is sized for the
+         full stage; without this the shorter content leaves a white bar
+         under the footer buttons */
+      .ocrext-wrapper.ocrext-wrapper-minimized {
+      	min-height: 0;
+      }
+
       .ocrext-wrapper.ocrext-wrapper-minimized .ocrext-content .ocrext-canvas-container {
       	height: 0px;
       	overflow: hidden;
+      	/* a hidden pane must not leave its margin and shadow as a white
+      	   gap between the title bar and the result box */
+      	margin-bottom: 0;
+      	box-shadow: none;
+      }
+
+      .ocrext-wrapper.ocrext-wrapper-minimized .ocrext-content .ocrext-ocr-output .ocrext-grid:last-child {
+      	margin-top: 4px;
       }
 
       .ocrext-wrapper.ocrext-wrapper-minimized .ocrext-content .ocrext-ocr-output {
@@ -907,19 +1204,25 @@
     	display: none;
     }
 
+    /* same height as the footer buttons so the row lines up */
     #popup_translate_button img {
-    	height: 40px;
-    	width: 42px;
+    	height: 30px;
+    	width: auto;
     	cursor: pointer;
+    	display: block;
     }
 
     #deepl_translate_button img {
-    	height: 40px;
-    	width: 42px;
+    	height: 30px;
+    	width: auto;
     	cursor: pointer;
+    	display: block;
     }
     #popup_translate_button svg,#deepl_translate_button svg{
     	cursor: pointer;
+    	height: 30px;
+    	width: auto;
+    	display: block;
     }
     .translate-button {
     	margin-left: 8px;
@@ -989,8 +1292,31 @@
     #cfish-popup-message-dialog .title-con img {width: 25px; height: 25px; object-fit: cover;}
     #cfish-popup-message-dialog #cp-dialog-title{color: #fff; padding: 0; margin: 0 0 0 10px;}
     #cfish-popup-message-dialog #cp-dialog-description{padding: 10px 15px 20px; font-size: 18px; line-height: 25px;}
-    #cfish-popup-message-dialog #cp-dialog-description .button-row{padding-top: 25px;}
+    /* uniform, dialog-width-scaling button row */
+    #cfish-popup-message-dialog #cp-dialog-description .button-row{
+    	padding-top: 25px;
+    	display: flex;
+    	flex-wrap: wrap;
+    	gap: 10px;
+    	justify-content: center;
+    }
     #cfish-popup-message-dialog #cp-dialog-description .button-row.btn-center{text-align: center;}
+    #cfish-popup-message-dialog #cp-dialog-description .button-row span{
+    	display: block;
+    	margin: 0;
+    	flex: 1 1 0;
+    	min-width: 90px;
+    }
+    #cfish-popup-message-dialog #cp-dialog-description .button-row .cp-show-dialog-button{
+    	width: 100%;
+    	height: 36px;
+    	line-height: 36px;
+    	padding: 0 10px;
+    	font-size: 13px;
+    	white-space: nowrap;
+    	overflow: hidden;
+    	text-overflow: ellipsis;
+    }
     #cfish-popup-message-dialog #cp-dialog-description span{display: inline-block; margin-right: 10px; margin-bottom: 10px;}
     #cfish-popup-message-dialog #cp-dialog-description span:hover{opacity: 0.8;}
     #cfish-popup-message-dialog .cp-dialog-close-button{top: 7px; background: none; right: 5px;}
@@ -1003,3 +1329,115 @@
     	} 
     }
 
+
+    /* ------------------------------------------------------------------ */
+    /* dark mode - follows the browser / OS color scheme automatically     */
+    /* ------------------------------------------------------------------ */
+    @media (prefers-color-scheme: dark) {
+    	.ocrext-wrapper {
+    		background: #23272f;
+    		color: #c2c9d4;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-canvas-container {
+    		background: #1f242b;
+    		border: 1px solid #353b46;
+    		box-shadow: none;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-ocr-output textarea.ocrext-result {
+    		background: #1f242b;
+    		color: #e3e6eb;
+    		border: 1px solid #353b46;
+    	}
+
+    	/* outlined secondaries on dark */
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn {
+    		background: #262c35;
+    		color: #90caf9;
+    		border-color: #3a4655;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn:hover {
+    		background: #2b3a51;
+    		border-color: #2196f3;
+    	}
+
+    	/* per-action tints, dark variants (must restate them here: the light
+    	   tint selectors carry an extra class and would win over the dark base) */
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture {
+    		background: #262c35;
+    		color: #b0bec5;
+    		border-color: #46535e;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture:hover {
+    		background: #323c44;
+    		border-color: #78909c;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr {
+    		background: #262c35;
+    		color: #4dd0e1;
+    		border-color: #2b565e;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr:hover {
+    		background: #1e3a3f;
+    		border-color: #26c6da;
+    	}
+
+    	/* the filled primary and its Copied-green state keep their colors
+    	   (their selectors carry an extra class and win the cascade) */
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn {
+    		background: #262c35;
+    		color: #90caf9;
+    		border-color: #3a4655;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-btn:hover {
+    		background: #2b3a51;
+    		border-color: #90caf9;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-panel {
+    		background: #262c35;
+    		box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-item {
+    		color: #90caf9;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-item:hover,
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-item.selected {
+    		background: #2b3a51;
+    		border-left-color: #2196f3;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-item.disabled {
+    		color: #5c6672;
+    	}
+
+    	.ocrext-wrapper .ocrext-content .ocrext-footer .ocrext-engine-item-sub {
+    		color: #7a8699;
+    	}
+
+    	/* the black translate glyphs get a light plate to stay visible */
+    	.ocrext-wrapper #popup_translate_button,
+    	.ocrext-wrapper .translate-button {
+    		background: #e8eaed;
+    		border-radius: 6px;
+    		padding: 2px;
+    	}
+
+    	/* Copyfish message dialog */
+    	#cfish-popup-message-dialog .cp-dialog-popup-content {
+    		background: #23272f;
+    	}
+
+    	#cfish-popup-message-dialog {
+    		color: #c2c9d4;
+    	}
+    }

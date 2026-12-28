@@ -12,6 +12,7 @@
                     this.captureClipboard(sendResponse);
                 } else if (request.evt === 'copyToClipboard') {
                     this.copyToClipboard(request, sendResponse);
+                    return true;
                 }
             });
         },
@@ -72,18 +73,8 @@
                 noImage();
             }).catch(noImage);
         }, copyToClipboard: function (request, sendResponse) {
-            let copyDivElm = document.createElement('div');
-            copyDivElm.contentEditable = true;
-            copyDivElm.style.opacity = 0;
-            copyDivElm.style = "white-space:pre-wrap;"
-            document.body.appendChild(copyDivElm);
-            copyDivElm.textContent = request && request.data || '';
-            copyDivElm.unselectable = 'off';
-            copyDivElm.focus();
-            document.execCommand('SelectAll');
-            document.execCommand('Copy', false, null);
-            document.body.removeChild(copyDivElm);
-            request.onComplete && request.onComplete();
+            browser.runtime.sendMessage({ evt: 'copy', text: request.data || '' })
+                .then(sendResponse, () => sendResponse({ success: false }));
         }
     }
     onDemandFunc.init();

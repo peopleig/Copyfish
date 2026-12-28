@@ -10,6 +10,16 @@ $(function () {
   let $readyMsgDialog = _bootStrapMessageDialog()
   $.ajaxSetup({ cache: false });
   'use strict';
+
+  // Help links carry the extension version (like the RPA extension's
+  // &version=...) so the go.ui.vision help report can group by version.
+  var extVersion = browser.runtime.getManifest().version;
+  function withVersion(url) {
+    return url + (url.indexOf('?') > -1 ? '&' : '?') + 'version=' + encodeURIComponent(extVersion);
+  }
+  $('a[href^="https://go.ui.vision/copyfish?help="]').each(function () {
+    this.href = withVersion(this.getAttribute('href'));
+  });
   let engine, OPTIONS,ocrnameArrayForLOcal;
 
   function getOS() {
@@ -35,11 +45,8 @@ $(function () {
     return os;
   }
   function getScreenshotVersion() {
-    createNMPromise("getVersion").
-    then(result => {
-      $('.status-box.xmodule-span span:first-of-type').text(`Installed (${result.version})`).css({ color: "#008000" });
-      $('.status-box.xmodule-span a:first-of-type').text('Check for update');
-    });
+    // XModule2: one native app serves file access and desktop screenshots on Windows, Mac and Linux
+    browser.runtime.sendMessage({ evt: "xmodule2GetVersion" });
   }
   function _bootStrapMessageDialog() {
     let $dfd = $.Deferred();
@@ -63,32 +70,8 @@ $(function () {
       return $dfd;
     }
     function testScreenshot() {
-      createNMPromise("testScreenshot").
-      then(result => {
-        var resultText = $('.status-box.xmodule-span span:nth-of-type(2)');
-        var enableLink = $('.status-box.xmodule-span a:nth-of-type(2)');
-        var shutterText = $('#xmodule-shutter');
-        if (result.result) {
-          resultText.text('Enabled').css({ color: "#008000", opacity: 0 }).animate({ opacity: 1 }, 1000);
-          enableLink.css({ display: "none" });
-          shutterText.css({ display: "" });
-        }
-        else {
-          resultText.text('Disabled').css({ color: "red", opacity: 0 }).animate({ opacity: 1 }, 1000);
-          if (result.error === 'shutter') {
-            enableLink.css({ display: "none" });
-            shutterText.css({ display: "initial" });
-          }
-          else {
-            enableLink.css({ display: "" });
-            shutterText.css({ display: "" });
-          }
-        }
-      }).
-      catch(() => {
-        $('.status-box.xmodule-span span:nth-of-type(2)').text('Disabled').css({ color: "red", opacity: 0 }).animate({ opacity: 1 }, 1000);
-        $('.status-box.xmodule-span a:nth-of-type(2)').css({ display: "none" });
-      });
+      // XModule2 desktop screenshot test (capture_desktop) — works on Windows, Mac and Linux
+      browser.runtime.sendMessage({ evt: "xmodule2TestScreenshot" });
     }
     $.getJSON(browser.runtime.getURL('config/config.json'))
     .done(function (appConfig) {
@@ -105,11 +88,6 @@ $(function () {
         visualCopyTextOverlay: [ '.text-overlay', defaults.visualCopyTextOverlay ]
       };
 
-
-      //free plan
-      $('.show_status').each(function (index, el) {
-        $(this).text(defaults.status);
-      });
 
       var setChromeSyncStorage = function (obj) {
         browser.storage.sync.set(obj, function () {
@@ -145,62 +123,33 @@ $(function () {
         useTableOcr: defaults.useTableOcr || '',
         useDefaultDesktopOcr: defaults.useDefaultDesktopOcr,
         copyAfterProcess: defaults.copyAfterProcess,
+        autoHideDelay: defaults.autoHideDelay,
+        desktopCaptureTool: defaults.desktopCaptureTool,
         copyType: defaults.copyType,
         visualCopyTextOverlay: 1, // make it default always on defaults.visualCopyTextOverlay,
         openGrabbingScreenHotkey: defaults.openGrabbingScreenHotkey,
         closePanelHotkey: defaults.closePanelHotkey,
         copyTextHotkey: defaults.copyTextHotkey,
         ocrEngine: defaults.ocrEngine,
-        status: defaults.status,
       }, function (items) {
 
         items.visualCopyTextOverlay = 1;
+        // Engine 1 (OcrSpace) was retired from the UI; migrate old settings to the default engine
+        if (items.ocrEngine === "OcrSpace") {
+          items.ocrEngine = "OcrSpaceSecond";
+          browser.storage.sync.set({ ocrEngine: "OcrSpaceSecond" });
+        }
         OPTIONS = items;
         console.log(items)
         engine = items.ocrEngine;
-        if (items.ocrEngine === "OcrSpaceSecond"){
-         $('#OcrSpaceSecond').click();
-       }
-        if (items.ocrEngine === "OcrSpaceThird"){
-         $('#OcrSpaceThird').click();
-       }
-       if (items.status === 'PRO') {
-        $('.show_status').each(function (index, el) {
-          $(this).text(items.status);
-        });
-        $('#OcrLocal').removeAttr('disabled').parents().removeClass('is-disabled');
-        $(".upgrade_status").show();
-      } else if (items.status === 'PRO+') {
-
-        $('.show_status').each(function (index, el) {
-          $(this).text(items.status);
-        });
-        $(".upgrade_status").hide();
-        $('#OcrLocal').removeAttr('disabled').parents().removeClass('is-disabled');
-      } else if (items.status === 'Free Plan') {
-        const $OcrSpace = $('#OcrSpace');
-        if (!$OcrSpace.attr('checked')) {
-            //items.ocrEngine === "OcrSpaceSecond" ? $('#OcrSpaceSecond').click() : $('#OcrSpace').click();
-            $('#'+items.ocrEngine).click()
-            setTimeout(() => {
-              $('.status-text').removeClass('visible');
-            }, 100)
-          }
-          $(".upgrade_status").show();
-
-        } else if (items.status === 'Subscription expired') {
-          $(".upgrade_status").show();
-          const $OcrSpace = $('#OcrSpace');
-          if (!$OcrSpace.attr('checked')) {
-            //items.ocrEngine === "OcrSpaceSecond" ? $('#OcrSpaceSecond').click() : $('#OcrSpace').click();
-            $('#'+items.ocrEngine).click()
-            setTimeout(() => {
-              $('.status-text').removeClass('visible');
-            }, 100)
-          }
-          $('.show_status').each(function (index, el) {
-            $(this).text(items.status);
-          });
+        // restore the stored engine choice; the click fires the engine's
+        // change handler (e.g. the Local System language-list fetch). No
+        // PRO gating anymore — all engines are available to everyone.
+        if (items.ocrEngine) {
+          $('#' + items.ocrEngine).click();
+          setTimeout(() => {
+            $('.status-text').removeClass('visible');
+          }, 100)
         }
         //radio buttons values
         $(`#${items.ocrEngine}`).attr('checked', 'checked').parent().addClass('is-checked');
@@ -213,11 +162,26 @@ $(function () {
         // don't persist any triggered changes
         suppressSaves = true;
 
-        if (items.ocrEngine === "OcrSpace") {
+        if (items.ocrEngine === "OcrLocal") {
           $('#input-lang').val(items.visualCopyOCRLang);
         }
 
         $('#ocr-fontsize').val(items.visualCopyOCRFontSize);
+        $('#auto-hide-delay').val(items.autoHideDelay || 'never');
+
+        // screenshot selector choice, same wording as the Ui.Vision settings:
+        // Windows = the XModule's own area picker (drag on the live screen,
+        // host 2.1.27+), Mac = the OS selector, hidden on Linux (built-in only)
+        var osType = getOS();
+        if (osType === 'Windows') {
+          $('#capture-tool-os-label').text('Screen area selector (drag a rectangle directly on the screen)');
+        } else if (osType === 'Mac OS') {
+          $('#capture-tool-os-label').text('macOS native screenshot selector (⌘⇧4 style)');
+        } else {
+          $('#capture-tool-row').hide();
+        }
+        $('#capture-tool-' + (items.desktopCaptureTool === 'builtin' ? 'builtin' : 'os'))
+        .attr('checked', 'checked').parent().addClass('is-checked');
         /*set checkbox state(s)*/
         $.each(checkBoxes, function (key, value) {
           if ((!items[ key ] && $(value[ 0 ]).hasClass('is-checked')) ||
@@ -264,12 +228,19 @@ $('body')
   }else if ($target.is('#switch-copy-auto')) {
     let optionStatus = $target.parent().hasClass('is-checked')
     if (!optionStatus) $('.copy-options').each((i, el) => $(el).prop('disabled', true).closest('label').addClass('is-disabled'))
-      else if (OPTIONS.status !== "PRO+") $('#copy_text').prop('disabled', false).closest('label').removeClass('is-disabled')
-        else $('.copy-options').each((i, el) => $(el).prop('disabled', false).closest('label').removeClass('is-disabled'))
+      else $('.copy-options').each((i, el) => $(el).prop('disabled', false).closest('label').removeClass('is-disabled'))
 
           setChromeSyncStorage({
             copyAfterProcess: optionStatus
           });
+      } else if ($target.is('#auto-hide-delay')) {
+        setChromeSyncStorage({
+          autoHideDelay: $target.val()
+        });
+      } else if ($target.is('input[name=capturetool]')) {
+        setChromeSyncStorage({
+          desktopCaptureTool: $target.val()
+        });
       } else if ($target.is('.copy-options')) {
         setChromeSyncStorage({
           copyType: $target.val()
@@ -291,35 +262,15 @@ $('body')
           copyTextHotkey: +$target.val()
         });
       } else if ($target.is("#OcrLocal")) {
-            //get languages json from exe command line
-            /*check OS type first*/ 
-            const osType = getOS();
-            if (osType == "Linux" ) {
-              var msg = 'Local OCR not supported for Linux!!';
-
-              let buttons = [
-              {
-                label: 'Ok',
-                cb: () => { dialogOverlay.closeDialog(); }
-              }
-              ];
-              dialogOverlay.hardClose();
-              $("#OcrLocal").attr('LocalOcrFound','NO');
-              setTimeout(function () {
-                dialogOverlay.showDialog('Copyfish', msg, buttons);
-              }, 1000);
-
-              return;
-
-            }
+            // Local System: language packs come from the XModule2 host
+            // (Windows.Media.Ocr / Apple Vision / ocrs on Linux)
             browser.runtime.sendMessage({
-              evt: 'getLocalOCRLangauges'
+              evt: 'xmodule2GetOcrLanguages'
             }).then(function (response) {
-              const resultLangs = response.result;
-              var ocrnameArray = ocrnameArrayForLOcal;
-              if (!resultLangs) {
+              const resultLangs = response && response.result;
+              if (!resultLangs || !resultLangs.length) {
                 $("#OcrLocal").attr('LocalOcrFound','NO');
-                var msg = 'Error 101: XModule OCR not found. -> Did you install the XModules yet? If you did - and still see this error - please report the issue to tech support.';
+                var msg = 'Error 101: Local System OCR not found. -> Is the XModule2 (Ui.Vision Desktop Automation) app installed? Use the Test button in the Local OCR settings to check the connection.';
 
                 let buttons = [
                 {
@@ -330,74 +281,59 @@ $('body')
                 dialogOverlay.hardClose();
                 setTimeout(function () {
                   dialogOverlay.showDialog('Copyfish', msg, buttons);
-                }, 1000);
+                }, 500);
 
                 return;
               }
+              $("#OcrLocal").removeAttr('LocalOcrFound');
               $('.second-engine-text').remove();
               $('.input-language').removeClass('disabled-background')
 
-              var htmlStrArr = $(ocrnameArray).map(function (i, val) {
-                if(jQuery.inArray(val.lang, resultLangs) !== -1){
-                  return '<option value="' + val.lang + '">' + val.name + '</option>';
-                }
+              // language tags (en-US, de-DE, ...) with readable names
+              var displayNames = null;
+              try { displayNames = new Intl.DisplayNames([ 'en' ], { type: 'language' }); } catch (e) {}
+              var htmlStrArr = resultLangs.map(function (tag) {
+                var name = tag;
+                try { name = (displayNames && displayNames.of(tag)) || tag; } catch (e) {}
+                return '<option value="' + tag + '">' + name + '</option>';
               });
               setChromeSyncStorage({
                 localOcrLangs: resultLangs
               });
 
-              $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
-              htmlStrArr.splice(0, htmlStrArr.length);
+              $('#input-lang').prop('disabled', false).html(htmlStrArr.join(' '));
 
-            // render the quick select checkboxes
-            htmlStrArr = $(ocrnameArray).map(function (i, val) {
-              return '<option value="' + val.lang + '" data-short="' + val.short + '">' + val.name + '-' + val.short + '</option>';
-            });
-
-
-            htmlStrArr.splice(0, htmlStrArr.length);
-
-            browser.storage.sync.get([ 'visualCopyOCRLang' ], function ({ visualCopyOCRLang }) {
-              $('#input-lang').val(visualCopyOCRLang);
-              setChromeSyncStorage({
-                ocrEngine: 'OcrLocal',
-                visualCopyOCRLang: $('#input-lang').val(),
+              browser.storage.sync.get([ 'visualCopyOCRLang' ], function ({ visualCopyOCRLang }) {
+                if (resultLangs.indexOf(visualCopyOCRLang) !== -1) {
+                  $('#input-lang').val(visualCopyOCRLang);
+                }
+                setChromeSyncStorage({
+                  ocrEngine: 'OcrLocal',
+                  visualCopyOCRLang: $('#input-lang').val(),
+                });
               });
-            });
 
           })
           }
-          else if ($target.is("#OcrSpace")) {
+          else if ($target.is("#OcrLocalFast")) {
 
-            var ocrnameArray = appConfig.ocr_languages;
+            // Local Fast: the ocrs engine built into the XModule2 host — no language selection needed
             $('.second-engine-text').remove();
-            $('.input-language').removeClass('disabled-background')
-            // render the Input Language select box
-            var htmlStrArr = $(ocrnameArray).map(function (i, val) {
-              return '<option value="' + val.lang + '">' + val.name + '</option>';
+            $('#input-lang').text('');
+            $('#input-lang').after("<span class='second-engine-text'>Autodetect Language</span>").prop('disabled', false);
+
+            $('.input-language').addClass('disabled-background')
+
+            engine = 'OcrLocalFast';
+
+            setChromeSyncStorage({
+              ocrEngine: $target.val()
             });
-
-            $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
-            htmlStrArr.splice(0, htmlStrArr.length);
-
-            if (engine !== "OcrSpaceSecond") {
-              setChromeSyncStorage({
-                ocrEngine: $target.val(),
-                visualCopyOCRLang: $('#input-lang').val(),
-              });
-            } else {
-              setChromeSyncStorage({
-                ocrEngine: $target.val()
-              });
-              browser.storage.sync.get([ 'visualCopyOCRLang' ], function ({ visualCopyOCRLang }) {
-                $('#input-lang').val(visualCopyOCRLang);
-              });
-            }
 
           } else if ($target.is("#OcrSpaceSecond")) {
 
             $('#input-lang').text('');
-            $('#input-lang').after("<span class='second-engine-text' style='color: #b1b1b1;position: absolute;margin-left: -390px;margin-top: 2px'>Autodetect Language</span>").prop('disabled', false);
+            $('#input-lang').after("<span class='second-engine-text'>Autodetect Language</span>").prop('disabled', false);
 
             $('.input-language').addClass('disabled-background')
 
@@ -409,7 +345,7 @@ $('body')
           } else if ($target.is("#OcrSpaceThird")) {
 
             $('#input-lang').text('');
-            $('#input-lang').after("<span class='second-engine-text' style='color: #b1b1b1;position: absolute;margin-left: -390px;margin-top: 2px'>Autodetect Language</span>").prop('disabled', false);
+            $('#input-lang').after("<span class='second-engine-text'>Autodetect Language</span>").prop('disabled', false);
 
             $('.input-language').addClass('disabled-background')
 
@@ -493,46 +429,276 @@ $('body')
       $('.file-access-status-error').css('display', 'block');
     }
   });
-  //key checker
-  $('.keyChecker_btn').click(function (event) {
-    checkKey($('.keyChecker_input').val().toLowerCase());
+  // Install status + active line for the ONE XModule2 app, same style as the
+  // Ui.Vision settings: "Status: Installed (v2.0.12) · Check for updates" and
+  // a green "Active — native app v2.0.12: ..." line when both the file access
+  // and the desktop screenshot test pass.
+  var xm2TestResults = { file: null, shot: null };
+  var xm2Version = '';
+  // Minimum native app version per OS: the Windows snip flow needs the
+  // clipboard methods added in 2.0.13; Mac and Linux only need 2.0.12.
+  var xm2MinVersion = navigator.platform.indexOf('Win') > -1 ? '2.0.13' : '2.0.12';
+  function xm2VersionAtLeast(actual, wanted) {
+    var a = String(actual).split('.');
+    var b = String(wanted).split('.');
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = parseInt(a[i], 10) || 0;
+      var y = parseInt(b[i], 10) || 0;
+      if (x !== y) return x > y;
+    }
+    return true;
+  }
+  var xm2Installed = null; // null = still probing
+  var xm2Preview = ''; // last test capture, shown only on button press
+  function updateXm2CombinedStatus() {
+    if (xm2TestResults.file === null || xm2TestResults.shot === null) return; // wait for both tests
+    // not installed: the red "Status: Not installed" line says it all -
+    // a "tests failed" line below it would be redundant noise
+    if (xm2Installed === false) { $('.xmodule-active-line').hide(); return; }
+    var ok = xm2TestResults.file && xm2TestResults.shot;
+    var $line = $('.xmodule-active-line').empty().show().css({ color: ok ? '#008000' : 'red', opacity: 0 });
+    if (ok) {
+      $line.append(
+        $('<b></b>').text('Active' + (xm2Version ? ' — native app v' + xm2Version : '') + ':'),
+        ' the native app is installed and serving desktop capture, file access and the local OCR engines.'
+      );
+    } else {
+      var failed = [];
+      if (!xm2TestResults.file) failed.push('file access');
+      if (!xm2TestResults.shot) failed.push('desktop screenshot');
+      $line.append($('<b></b>').text('Not active:'), ' the ' + failed.join(' and ') + ' test failed.');
+      // "Enable" fires the OS screen recording permission dialog (Mac/Wayland) -
+      // only useful when the screenshot test is what failed
+      if (!xm2TestResults.shot) {
+        $line.append(' ', $('<a href="#" class="xm2-enable-link">Enable screen capture</a>'));
+      }
+    }
+    $line.animate({ opacity: 1 }, 1000);
+  }
+  function runXm2Tests() {
+    xm2TestResults = { file: null, shot: null };
+    getScreenshotVersion();
+    browser.runtime.sendMessage({ evt: "xmodule2TestFileAccess" });
+    testScreenshot();
+  }
+
+  // macOS Screen Recording permission light, same look as the Ui.Vision
+  // settings page. Copyfish only captures the screen (Desktop OCR), so of the
+  // two Ui.Vision cards only the Screen Recording one applies here. macOS
+  // hands fresh grants only to NEW host processes, so while the light is red
+  // the background respawns the host on every poll — that is what makes the
+  // live red->green flip possible (the reconnect logic lives in background.js).
+  var xm2PermGranted = null; // null = unknown yet
+  var xm2PermTimer = null;
+  function xm2RefreshPerms() {
+    browser.runtime.sendMessage({
+      evt: 'xmodule2GetPermissionStatus',
+      reconnect: xm2PermGranted !== true
+    });
+  }
+  function xm2RenderPermCard() {
+    var granted = xm2PermGranted;
+    $('.xm2-perm-dot').css('background',
+      granted === null ? '#d9d9d9' : granted ? '#52c41a' : '#f5222d');
+    $('.xm2-perm-state')
+      .text(granted === null ? 'unknown' : granted ? 'Granted' : 'Denied')
+      .css('color', granted ? '#389e0d' : '#cf1322');
+    $('.xm2-perm-actions').toggle(granted !== true);
+    if (granted === true) $('.xm2-perm-note').remove();
+  }
+  function xm2PermsStart() {
+    if (getOS() !== 'Mac OS' || xm2PermTimer !== null) return;
+    $('.xm2-mac-permissions').show();
+    xm2RefreshPerms();
+    xm2PermTimer = window.setInterval(xm2RefreshPerms, 3000);
+  }
+  function xm2PermsStop() {
+    if (xm2PermTimer !== null) { window.clearInterval(xm2PermTimer); xm2PermTimer = null; }
+    $('.xm2-mac-permissions').hide();
+  }
+
+  // deep link from a failed OCR or from the engine-list note: show the Local
+  // OCR tab and flash the XModule2 section
+  function showLocalOcrTab() {
+    window.cfSelectTab && window.cfSelectTab('local-ocr');
+    var $target = $('#xmodule-item');
+    $('html, body').stop().animate({
+      'scrollTop': $target.offset().top - $(window).height() / 3
+    }, 500, 'swing', function () {
+      $target.css({ border: '0 solid #ff0000' }).animate({
+        borderWidth: 3
+      }, 1200, function () {
+        $target.animate({
+          borderWidth: 0
+        }, 600);
+      });
+    });
+  }
+
+  // Local engines are served by the XModule2 app - grey them out while it is
+  // not installed. On Linux, Local System stays greyed out even with the app:
+  // the "platform engine" there IS ocrs, i.e. exactly Local Fast.
+  function disableLinuxLocalSystem() {
+    $('label[for=OcrLocal]').addClass('engine-unavailable');
+    $('#OcrLocal').prop('disabled', true);
+    $('.OcrEngine').append(
+      '<div class="local-engines-note">On Linux, Local System and Local Fast use the same engine &mdash; use Local Fast.</div>'
+    );
+    // a stored Local System choice would now point at a greyed-out radio -
+    // move it over to the identical Local Fast
+    browser.storage.sync.get([ 'ocrEngine' ], function (items) {
+      if (items.ocrEngine === 'OcrLocal') {
+        browser.storage.sync.set({ ocrEngine: 'OcrLocalFast' });
+        $('#OcrLocalFast').prop('checked', true);
+      }
+    });
+  }
+  // "!" badge on the Local OCR nav tab while the XModule2 app is missing
+  function setLocalOcrTabBadge(show) {
+    var $tab = $('.settings-nav-item[data-tab="local-ocr"]');
+    $tab.find('.nav-warn-badge').remove();
+    if (show) {
+      $tab.append($('<span class="nav-warn-badge" title="XModule2 app not installed">!</span>'));
+    }
+  }
+  function setLocalEnginesAvailable(available) {
+    setLocalOcrTabBadge(!available);
+    $('.local-engines-note').remove();
+    $('label[for=OcrLocalFast], label[for=OcrLocal]').removeClass('engine-unavailable');
+    $('#OcrLocalFast, #OcrLocal').prop('disabled', false);
+    if (!available) {
+      $('label[for=OcrLocalFast], label[for=OcrLocal]').addClass('engine-unavailable');
+      $('#OcrLocalFast, #OcrLocal').prop('disabled', true);
+      $('.OcrEngine').append(
+        $('<div class="local-engines-note warn">The two local OCR engines need the free XModule2 app &mdash; </div>')
+        .append($('<a href="#" class="open-local-ocr-tab">install it via the Local OCR tab</a>'))
+      );
+    } else if (getOS() === 'Linux') {
+      disableLinuxLocalSystem();
+    }
+  }
+  if (getOS() === 'Linux') disableLinuxLocalSystem();
+  $(document).on('click', '.open-local-ocr-tab', function (e) {
+    e.preventDefault();
+    showLocalOcrTab();
   });
 
-  //get xmodule version
-  getScreenshotVersion();
-  testScreenshot();
-  browser.runtime.sendMessage({ evt: "fileaccessGetVersion" });
-  browser.runtime.sendMessage({ evt: "fileaccessTest" });
-  browser.storage.sync.set({ localOcrInstalled: false });
+  //get xmodule2 version and run its tests (Windows, Mac and Linux)
+  runXm2Tests();
+  // NOTE: localOcrInstalled is NOT reset here - it only changes on real
+  // probe answers (version handlers below and the dropdown's live check in
+  // cs.js). Resetting it on every load hid the local engines until the
+  // async probe answered.
   browser.runtime.sendMessage({ evt: "fileaccessGetVersionLocal" });
-  browser.runtime.sendMessage({ evt: "fileaccessTestOcrLocal" });
 
 
   browser.runtime.onMessage.addListener(
     function (request, sender, sendResponse) {
 
-      if (request.evt === "fileaccess_module_version") {
+      if (request.evt === "xmodule2_version") {
         console.log(request.version)
         if (request.version) {
-          $('.status-box.fileaccess_module-span span:first-of-type').text(`Installed (${request.version})`).css({ color: "#008000" });
-          $('.status-box.fileaccess_module-span a').text('Check for update');
-          
+          $('.xmodule-connect-error').remove();
+          xm2Installed = true;
+          xm2Version = String(request.version);
+          var xm2UpToDate = xm2VersionAtLeast(xm2Version, xm2MinVersion);
+          $('.xm2-install-state').empty().append(
+            $('<span></span>').text('Installed (v' + xm2Version + ')').css('color', xm2UpToDate ? '#008000' : 'red'),
+            ' · ',
+            $('<a target="_blank"></a>').text(xm2UpToDate ? 'Check for updates' : 'Update now')
+            .attr('href', withVersion('https://go.ui.vision/copyfish?help=download&xversion=' + encodeURIComponent(xm2Version)))
+          );
+          if (!xm2UpToDate) {
+            $('.xm2-install-state').append(
+              $('<br>'),
+              $('<span></span>')
+                .text('This XModule2 version is too old — Copyfish needs v' + xm2MinVersion + ' or later on this system. Please update the app.')
+                .css('color', 'red')
+            );
+          }
+          // XModule2 present = the local OCR engines are available
+          browser.storage.sync.set({ localOcrInstalled: true });
+          setLocalEnginesAvailable(true);
+          updateXm2CombinedStatus(); // re-render the active line with the version
+          xm2PermsStart(); // macOS: show the Screen Recording permission light
         }
+      } else if (request.evt === "xmodule2_version_error") {
+        xm2Installed = false;
+        xm2Version = '';
+        xm2PermsStop(); // no host = no permission light to show
+        $('.xm2-install-state').empty().append(
+          $('<span></span>').text('Not installed').css('color', 'red'),
+          ' — ',
+          $('<a target="_blank">download the free XModule2 app</a>').attr('href', withVersion('https://go.ui.vision/copyfish?help=download')),
+          $('<br>'),
+          // the download page is branded Ui.Vision - reassure Copyfish users
+          $('<span></span>')
+            .text('(The link opens the Ui.Vision Desktop Automation (XModule2) download page. This is the right place, even though it does not say Copyfish.)')
+            .css({ color: '#888', 'font-weight': 'normal' })
+        );
+        $('.xmodule-active-line').hide();
+        browser.storage.sync.set({ localOcrInstalled: false });
+        setLocalEnginesAvailable(false);
+        // show the browser's real refusal reason ("host not found" / "forbidden" / ...)
+        $('.xmodule-connect-error').remove();
+        $('.xmodule-status').after(
+          $('<div class="xmodule-connect-error"></div>').text('Connection error: ' + request.error)
+        );
+        // diagnostic: which permissions are actually GRANTED at runtime
+        try {
+          browser.permissions.getAll(function (perms) {
+            $('.xmodule-connect-error').append(' [granted: ' + (((perms && perms.permissions) || []).join(', ') || 'none') + ']');
+          });
+        } catch (e) { }
+        // diagnostic: the RUNTIME extension id - native messaging allowlists
+        // match against THIS, and Firefox masks an allowlist mismatch as
+        // "No such native application"
+        try {
+          $('.xmodule-connect-error').append(' [runtime id: ' + ((browser.runtime && browser.runtime.id) || '?') + ']');
+        } catch (e) { }
+        // diagnostic: also try connecting DIRECTLY from this page, once per
+        // host name - separates a background-worker-context problem from an
+        // extension-level refusal
+        [ 'com.a9t9.copyfish.xmodule2', 'com.a9t9.uivision.xmodule2' ].forEach(function (hostName) {
+          try {
+            const probePort = browser.runtime.connectNative(hostName);
+            let probeAnswered = false;
+            probePort.onMessage.addListener(function (msg) {
+              probeAnswered = true;
+              $('.xmodule-connect-error').append(' [page probe ' + hostName + ': host answered v' + (msg && msg.result) + ']');
+              probePort.disconnect();
+            });
+            probePort.onDisconnect.addListener(function () {
+              if (!probeAnswered) {
+                const why = (browser.runtime.lastError && browser.runtime.lastError.message) || 'disconnected without reason';
+                $('.xmodule-connect-error').append(' [page probe ' + hostName + ': ' + why + ']');
+              }
+            });
+            probePort.postMessage({ id: 1, method: 'get_version', params: {} });
+          } catch (e) {
+            $('.xmodule-connect-error').append(' [page probe ' + hostName + ' threw: ' + e.message + ']');
+          }
+        });
+      } else if (request.evt === "xmodule2_permission_status") {
+        xm2PermGranted = request.perms ? !!request.perms.screenRecording : null;
+        xm2RenderPermCard();
+      } else if (request.evt === "xmodule2_fileaccess_test") {
+        xm2TestResults.file = !!request.result;
+        updateXm2CombinedStatus();
+      } else if (request.evt === "xmodule2_screenshot_test") {
+        xm2TestResults.shot = !!request.result;
+        updateXm2CombinedStatus();
+        // keep the capture but show it only on demand ("Show test screenshot")
+        $('.xmodule-preview-wrap').remove();
+        xm2Preview = request.preview || '';
+        $('#show-test-screenshot').toggle(!!xm2Preview)
+        .find('span').text('Show test screenshot');
       }else if(request.evt === "fileaccess_module_version_local"){
         $('.status-box.local_fileaccess_module-span span:first-of-type').text(`Installed`).css({ color: "#008000" });
         $('.status-box.local_fileaccess_module-span a').text('Check for update');
         browser.storage.sync.set({ localOcrInstalled: true });
       }
-      else if (request.evt === "fileaccess_module_test") {
-        if (request.result) {
-          $('.status-box.status-box.fileaccess_module-span span:nth-of-type(2)').text('Enabled').css({ color: "#008000", opacity: 0 }).
-          animate({ opacity: 1 }, 1000);
-        }
-        else {
-          $('.status-box.status-box.fileaccess_module-span span:nth-of-type(2)').text('Disabled').css({ color: "red", opacity: 0 }).
-          animate({ opacity: 1 }, 1000);
-        }
-      } else if (request.evt === "fileaccess_module_test_local") {
+      else if (request.evt === "fileaccess_module_test_local") {
         if (request.result) {
           $('.status-box.local_fileaccess_module-span span:nth-of-type(2)').text('Enabled').css({ color: "#008000", opacity: 0 }).
           animate({ opacity: 1 }, 1000);
@@ -546,378 +712,58 @@ $('body')
         alert(`status updated: not Installed`)
 
       } else if (request.message === 'showXmoduleOption') {
-        let $target = $('#xmodule-item');
-        $('html, body').stop().animate({
-          'scrollTop': $target.offset().top - $(window).height() / 3
-        }, 500, 'swing', function () {
-          //lets add a div in the background
-          $target.css({ border: '0 solid #ff0000' }).animate({
-            borderWidth: 3
-          }, 1200, function () {
-            $target.animate({
-              borderWidth: 0
-            }, 600);
-          });
-
-        });
-      }
-      else if (request.message === 'reloadPage') {
-
-        location.reload()
+        // deep link from a failed desktop/local OCR: show the Local OCR tab first
+        showLocalOcrTab();
       }
 
     });
 
-  $('#check-update-xmodule').click(() =>
-    $('.status-box.xmodule-span span:nth-of-type(2)').text('Testing...').delay(500).queue(next => {
-      testScreenshot();
-      next();
-    })
+  $('#check-update-xmodule').click(() => {
+    $('.xmodule-active-line').empty().show().css({ color: '', opacity: 1 }).text('Testing...');
+    runXm2Tests();
+  });
+
+  $(document).on('click', '.xm2-enable-link', e => {
+    e.preventDefault();
+    // ask XModule2 for the OS screen recording permission (macOS / Linux Wayland), then re-test
+    browser.runtime.sendMessage({ evt: "xmodule2RequestScreenPermission" });
+  });
+
+  $('#xm2-perm-request').click(function () {
+    browser.runtime.sendMessage({ evt: "xmodule2RequestScreenPermission" });
+    // same guidance the Ui.Vision settings show after a request
+    $('.xm2-perm-note').remove();
+    $('.xm2-perm-card').append(
+      $('<div class="xm2-perm-note"></div>').text(
+        'If macOS showed an Allow prompt, approve it — the light turns green within a few seconds. ' +
+        'No prompt? A stale entry may exist: open System Settings and remove the xmodule2 entry first, then request again.'
+      )
     );
-
-  $('.status-box.xmodule-span a:nth-of-type(2)').click(e => {
-    e.preventDefault();
-    createNMPromise("enableScreenshot");
   });
 
-  $('#check-update-fileaccess').click(() => {
-    $('.status-box.fileaccess_module-span span:nth-of-type(2)').text('Testing...').delay(500).
-    queue(next => {
-      browser.runtime.sendMessage({ evt: "fileaccessTest" });
-      next();
-    });
+  $('#xm2-perm-open-pane').click(function () {
+    browser.runtime.sendMessage({ evt: "xmodule2OpenPermissionPane" });
   });
 
-  $('#check-update-fileaccess-local').click(() => {
-    $('.status-box.local_fileaccess_module-span span:nth-of-type(2)').text('Testing...').delay(500).
-    queue(next => {
-      browser.runtime.sendMessage({ evt: "fileaccessTestOcrLocal" });
-      next();
-    });
+  $(document).on('click', '.xmodule-preview', function () {
+    $(this).toggleClass('expanded');
   });
 
-  const multipleKeySchema =
-  {
-    validKeyFound: false,
-    urlSchema: [
-    {
-      url: 'https://license1.ocr.space/api/status?licensekey=',
-      legacy: false
-    },
-    {
-      url: 'https://ui.vision/xcopyfish/',
-      legacy: true
+  // test capture is kept in memory and only rendered on demand
+  $('#show-test-screenshot').click(function () {
+    var $wrap = $('.xmodule-preview-wrap');
+    if ($wrap.length) {
+      $wrap.remove();
+      $(this).find('span').text('Show test screenshot');
+      return;
     }
-    ]
-  };
-  function checkKey(keyData, singleEntity = multipleKeySchema.urlSchema[ 0 ], iteration = 0) {
-    try {
-      checkLicenseKey(keyData, singleEntity.url, singleEntity.legacy).done(function (result) {
-        iteration++;
-        //  console.log('first here');
-      }).fail(function (err) {
-        //    console.log(err, iteration);
-        iteration++;
-        // if error found and we have any entity left to verify then check..
-        if (iteration < multipleKeySchema.urlSchema.length) {
-          // clear old message and make space for other messages ...
-          $('#status_msg').text("");
-          checkKey(keyData, multipleKeySchema.urlSchema[ iteration ], iteration);
-        }
-      });
-    } catch (err) {
-
-    }
-  }
-
-  function checkLicenseKey(keyData, urlApi = 'https://ui.vision/xcopyfish/', legacy = true) {
-    // const urlApi = 'https://ui.vision/xcopyfish/';
-    let $dfd = $.Deferred();
-    let key = keyData;
-    let keyChar = key.substr(1, 9);
-    if (key.length === 20) {
-      if (key.charAt(1) === 'p') {
-        $.get(legacy ? urlApi + keyChar + ".json" : urlApi + key.toUpperCase(), function (data, status, xhr) {
-          if (xhr.status == 200) {
-            const ifSuccessRes = function (key) {
-              browser.storage.sync.set({ "key": key });
-              browser.runtime.sendMessage({ evt: "checkKey" });
-              if ($('.show_status').text() === 'PROPRO') {
-                $('#status_msg').text("PRO plan already activated");
-                setTimeout(function () {
-                  $('#status_msg').text("");
-                }, 3000);
-              } else {
-                $('.show_status').each(function (index, el) {
-                  $(this).text('PRO');
-                });
-
-                $('.copy-options:not(#copy_text)').each((i, el) => $(el).prop('disabled', true).closest('label').addClass('is-disabled'))
-
-                        $('#OcrLocal').removeAttr('disabled').click().parents().removeClass('is-disabled');
-
-                $('#status_msg_success').text("PRO plan activated");
-
-                setTimeout(function () {
-                  $('#status_msg_success').text("");
-                }, 3000);
-                let enable = $('#switch-auto-translate').parent().hasClass('is-checked');
-                if (enable) {
-                  $('#switch-auto-translate').click();
-                }
-                $('#switch-auto-translate').prop('disabled', true).closest('label').addClass('is-disabled');
-                $(".upgrade_status").show();
-                        /* Intnly commented*/
-                // $.get(urlApi + keyChar + ".json", function (data, status, xhr) {
-                //   browser.storage.sync.set({
-                //     status: 'PRO',
-                //     google_ocr_api_url: data.google_ocr_api_url,
-                //     google_ocr_api_key: data.google_ocr_api_key
-                //   });
-                // });
-              }
-            }
-            if (legacy) {
-              ifSuccessRes(key);
-              browser.storage.sync.set({
-                status: 'PRO',
-                google_ocr_api_url: data.google_ocr_api_url || '',
-                google_ocr_api_key: data.google_ocr_api_key || ''
-              });
-              $('#copy_text').attr('checked', 'checked').closest('label').addClass('is-checked');
-              $dfd.resolve(data);
-            } else {
-              if (data && data.status && data.status == 'on') {
-                // valid key found.
-                ifSuccessRes(key);
-                browser.storage.sync.set({
-                  status: 'PRO',
-                  google_ocr_api_url: data.data1a || '',
-                  google_ocr_api_key: data.data1b || ''
-                });
-                $('#copy_text').attr('checked', 'checked').closest('label').addClass('is-checked');
-                $dfd.resolve(data);
-              } else if (data && data.status && data.status == 'off') {
-                browser.storage.sync.set({ "key": key });
-                browser.runtime.sendMessage({ evt: "checkKey" });
-                // invalid key or key not found...
-                $('#status_msg').text("Subscription Expired");
-                setTimeout(function () {
-                  $('#status_msg').text("");
-                }, 3000);
-                $dfd.resolve(data);
-              } else {
-                // invalid key or key not found...
-                $('#status_msg').text("Invalid key");
-                setTimeout(function () {
-                  $('#status_msg').text("");
-                }, 3000);
-                $dfd.reject(data);
-              }
-            }
-          } else {
-            $dfd.reject(data);
-          }
-        }).fail(function (data, status, xhr) {
-          if ((data && data.status == 200) || !data) {
-            $('#status_msg').text("Invalid key");
-            setTimeout(function () {
-              $('#status_msg').text("");
-            }, 3000);
-          } else if (data && data.status == 404) {
-            $('#status_msg').text("Invalid key");
-            //$('#status_msg').text("License server can not be reached. Please try again later");
-            setTimeout(function () {
-              $('#status_msg').text("");
-            }, 3000);
-          }
-          $dfd.reject(data);
-          // $.get(urlApi + "onlinetest.json", function (data) {
-
-          // }).fail(function (data, status, xhr) {
-          //   if (data.status == 200) {
-          //     $('#status_msg').text("Invalid key");
-          //     setTimeout(function () {
-          //       $('#status_msg').text("");
-          //     }, 3000);
-
-          //   } else if (data.status == 404) {
-          //     $('#status_msg').text("License server can not be reached. Please try again.");
-          //     setTimeout(function () {
-          //       $('#status_msg').text("");
-          //     }, 3000);
-          //   }
-
-          // })
-
-        });
-        $('.keyChecker_input').val('');
-      } else if (key.charAt(1) === 't') {
-        $.get(legacy ? urlApi + keyChar + ".json" : urlApi + key.toUpperCase(), function (data, status, xhr) {
-          if (xhr.status == 200) {
-            const successFn = function (key) {
-              browser.storage.sync.set({ "key": key });
-              browser.runtime.sendMessage({ evt: "checkKey" });
-              $('.show_status').each(function (index, el) {
-                $(this).text('PRO+');
-              });
-              $('.copy-options').each((i, el) => $(el).prop('disabled', false).closest('label').removeClass('is-disabled'))
-              $('#copy_text').attr('checked', 'checked').closest('label').addClass('is-checked');
-                    $('#OcrLocal').removeAttr('disabled').click().parents().removeClass('is-disabled');
-
-              $('#switch-auto-translate').removeAttr('disabled').click().parents().removeClass('is-disabled');
-              $('#status_msg_success').text("PRO+ plan activated");
-              setTimeout(function () {
-                $('#status_msg_success').text("");
-              }, 3000);
-              $(".upgrade_status").hide();
-            }
-            if (legacy) {
-              $dfd.resolve(data);
-              successFn(key);
-              browser.storage.sync.set({
-                status: 'PRO+',
-                google_ocr_api_url: data.google_ocr_api_url || '',
-                google_ocr_api_key: data.google_ocr_api_key || '',
-              });
-
-              /* temp disabled may be not required
-              $.get(urlApi + keyChar + ".json", function (data, status, xhr) {
-                browser.storage.sync.set({
-                  status: 'PRO+',
-                  google_ocr_api_url: data.google_ocr_api_url,
-                  google_ocr_api_key: data.google_ocr_api_key,
-                  });
-              });
-              */
-            } else {
-              // new api call
-              if (data && data.status && data.status == 'on') {
-                // valid key found.
-                successFn(key);
-                browser.storage.sync.set({
-                  status: 'PRO+',
-                  google_ocr_api_url: data.data1a || '',
-                  google_ocr_api_key: data.data1b || '',
-                });
-              } else if (data && data.status && data.status == 'off') {
-                browser.storage.sync.set({ "key": key });
-                browser.runtime.sendMessage({ evt: "checkKey" });
-                // invalid key or key not found...
-                $('#status_msg').text("Subscription Expired");
-                setTimeout(function () {
-                  $('#status_msg').text("");
-                }, 3000);
-                $dfd.resolve(data);
-              } else {
-                // invalid key or key not found...
-                $('#status_msg').text("Invalid key");
-                setTimeout(function () {
-                  $('#status_msg').text("");
-                }, 3000);
-                $dfd.reject(data);
-              }
-            }
-          }
-          else {
-            $dfd.reject(data);
-          }
-        }).fail(function (data, status, xhr) {
-          if ((data && data.status == 200) || !data) {
-            $('#status_msg').text("Invalid key");
-            setTimeout(function () {
-              $('#status_msg').text("");
-            }, 3000);
-          } else if (data && data.status == 404) {
-            $('#status_msg').text("Invalid key");
-            //$('#status_msg').text("License server can not be reached. Please try again later");
-            setTimeout(function () {
-              $('#status_msg').text("");
-            }, 3000);
-          }
-          // $.get(urlApi + "onlinetest.json", function (data) {
-
-          // }).fail(function (data, status, xhr) {
-          //   if (data.status == 200) {
-          //     $('#status_msg').text("Invalid key");
-          //     setTimeout(function () {
-          //       $('#status_msg').text("");
-          //     }, 3000);
-          //   } else if (data.status == 404) {
-          //     $('#status_msg').text("License server can not be reached. Please try again later");
-          //     setTimeout(function () {
-          //       $('#status_msg').text("");
-          //     }, 3000);
-          //   }
-
-          // })
-          $dfd.reject(data);
-        });
-        $('.keyChecker_input').val('');
-      } else {
-        $dfd.reject('invalid_key');
-        $('#status_msg').text('Invalid key');
-        setTimeout(function () {
-          $('#status_msg').text("");
-        }, 3000);
-        $('.keyChecker_input').val('');
-      }
-
-
-    } else {
-      //if key.length !== 15
-      $dfd.reject('invalid_key');
-      $('#status_msg').text('Invalid key');
-      setTimeout(function () {
-        $('#status_msg').text("");
-      }, 3000);
-    }
-    return $dfd;
-  }
-
-
-
-
-
-
-
-
-
-
-  $('.keyChecker_input').keypress(function (e) {
-    if (e.which == 13) { //Enter key pressed
-      $('.keyChecker_btn').click(); //Trigger search button click event
-    } else if (e.which == 32) {
-      //disable space button
-      return e.which !== 32;
-    }
-  });
-
-  //check plan button code
-
-  $('#check-status-btn').click(function (e) {
-    browser.runtime.sendMessage({ evt: "checkKey" });
-  })
-
-  //trim text in past in password field
-  $(document).on('paste', '.keyChecker_input', function (e) {
-    e.preventDefault();
-    // prevent copying action
-    const text = e.originalEvent.clipboardData.getData('Text')
-    let withoutSpaces = text.trim();
-
-    $(this).val(withoutSpaces);
-
-  });
-  //trim text in drop in password field
-  $(document).on('drop', '.keyChecker_input', function (e) {
-    e.preventDefault();
-    // prevent copying action
-    const text = e.originalEvent.dataTransfer.getData('Text')
-    let withoutSpaces = text.trim();
-
-    $(this).val(withoutSpaces);
-
+    if (!xm2Preview) return;
+    $('.xmodule-status').after(
+      $('<div class="xmodule-preview-wrap"></div>')
+      .append('<div class="xmodule-preview-note">Desktop screenshot test capture &mdash; this is exactly what Desktop OCR sees. Click to enlarge.</div>')
+      .append($('<img class="xmodule-preview" alt="Desktop capture preview">').attr('src', xm2Preview))
+    );
+    $(this).find('span').text('Hide test screenshot');
   });
 
 $(document).on('click', '#manage-shortcuts', function (e) {

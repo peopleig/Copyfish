@@ -368,3 +368,313 @@ body {
 .md-table td:empty::after {
 	content: '\00a0';   /* prevent zero-height cells */
 }
+/* ---------------------------------------------------------------------------
+   harmonized button hierarchy (same design as the result overlay, but the
+   bigger tab-page size is kept): outlined blue secondaries, filled blue
+   primary, green Copied state, outlined engine dropdown
+--------------------------------------------------------------------------- */
+
+/* fluid sizing: the tab page renders at full window width, where fixed
+   40px buttons look lost — scale gently with the viewport instead */
+.button-screencapture .ocrext-btn-container button.ocrext-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(8px, 0.7vw, 12px);
+	height: clamp(40px, 3.2vw, 54px);
+	padding: 0 clamp(14px, 1.5vw, 26px);
+	border-radius: 6px;
+	white-space: nowrap;
+	font-size: clamp(14px, 1.05vw, 17px);
+	background: #ffffff;
+	color: #1976d2;
+	border: 1px solid #90caf9;
+	box-shadow: none;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn:hover {
+	background: #e3f2fd;
+	border-color: #2196f3;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn svg {
+	width: clamp(16px, 1.25vw, 20px);
+	height: clamp(16px, 1.25vw, 20px);
+	flex: 0 0 auto;
+}
+
+/* subtle per-action identity: Recapture slate, Redo OCR teal (the Copy
+   primary stays blue, Copied green) */
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture {
+	color: #546e7a;
+	border-color: #b0bec5;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture:hover {
+	background: #eceff1;
+	border-color: #78909c;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr {
+	color: #00838f;
+	border-color: #80deea;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr:hover {
+	background: #e0f7fa;
+	border-color: #00acc1;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy {
+	background: #2196f3;
+	color: #ffffff;
+	border-color: #2196f3;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy:hover {
+	background: #1e88e5;
+	border-color: #1e88e5;
+}
+
+.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied {
+	background: #43a047;
+	border-color: #43a047;
+}
+
+/* the selectors above outrank mdl's [disabled][disabled] greying, so the
+   disabled look must be restated at the same depth (and after the copy
+   rules, to win the specificity tie on a disabled copy button) */
+.button-screencapture .ocrext-btn-container button.ocrext-btn[disabled],
+.button-screencapture .ocrext-btn-container button.ocrext-btn[disabled]:hover {
+	background: #f5f5f5;
+	color: #9e9e9e;
+	border-color: #e0e0e0;
+	box-shadow: none;
+	cursor: default;
+}
+
+.button-screencapture .ocrext-engine-btn {
+	background: #ffffff;
+	color: #1976d2;
+	border: 1px solid #90caf9;
+	border-radius: 6px;
+	box-shadow: none;
+	height: clamp(40px, 3.2vw, 54px);
+	font-size: clamp(14px, 1.05vw, 17px);
+}
+
+.button-screencapture .ocrext-engine-btn:hover {
+	background: #e3f2fd;
+	border-color: #2196f3;
+}
+
+.button-screencapture .ocrext-engine-btn svg {
+	width: clamp(16px, 1.25vw, 20px);
+	height: clamp(16px, 1.25vw, 20px);
+	flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------------------
+   dark mode - follows the browser / OS color scheme automatically
+--------------------------------------------------------------------------- */
+
+@media (prefers-color-scheme: dark) {
+	body {
+		background: #1f242b;
+	}
+
+	[data-tabs] {
+		border-color: #353b46;
+	}
+
+	[data-tabs] > [role=tab] {
+		background: #23272f;
+		color: #c2c9d4 !important;
+	}
+
+	[data-tabs] > [role=tab]:hover {
+		background: #2b323c !important;
+	}
+
+	[data-tabs] > [aria-selected=true],
+	[data-tabs] > [aria-selected=true]:hover {
+		background: #23272f !important;
+		color: #7ea3e1 !important;
+	}
+
+	[data-panes] {
+		border-color: #353b46 !important;
+		background: #23272f;
+	}
+
+	/* style-default.min.css paints every pane white ([data-panes]>*) */
+	[data-panes] > * {
+		background: #23272f;
+	}
+
+	#copyfish-tab-image-container {
+		background: #1f242b;
+		box-shadow: none;
+	}
+
+	.copyfish-tab-text textarea,
+	.ocr-textarea textarea,
+	.text-capture-tab textarea {
+		background: #23272f;
+		color: #e3e6eb !important;
+	}
+
+	.copyfish-tab-text-lng {
+		color: #c2c9d4;
+	}
+
+	.ocrext-element.ocrext-status,
+	.container {
+		color: #c2c9d4;
+	}
+
+	.button-screencapture {
+		border-color: #353b46;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn {
+		background: #262c35;
+		color: #90caf9;
+		border-color: #3a4655;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn:hover {
+		background: #2b3a51;
+		border-color: #2196f3;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture {
+		color: #b0bec5;
+		border-color: #46535e;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-desktop-recapture:hover {
+		background: #323c44;
+		border-color: #78909c;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr {
+		color: #4dd0e1;
+		border-color: #2b565e;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-sendocr:hover {
+		background: #1e3a3f;
+		border-color: #26c6da;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy {
+		background: #2196f3;
+		color: #ffffff;
+		border-color: #2196f3;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn.ocrext-ocr-copy.ocrext-copied {
+		background: #43a047;
+		border-color: #43a047;
+	}
+
+	.button-screencapture .ocrext-btn-container button.ocrext-btn[disabled],
+	.button-screencapture .ocrext-btn-container button.ocrext-btn[disabled]:hover {
+		background: #23272f;
+		color: #566070;
+		border-color: #2e3540;
+	}
+
+	.button-screencapture .ocrext-engine-btn {
+		background: #262c35;
+		color: #90caf9;
+		border-color: #3a4655;
+	}
+
+	.button-screencapture .ocrext-engine-btn:hover {
+		background: #2b3a51;
+		border-color: #90caf9;
+	}
+
+	.button-screencapture .ocrext-engine-panel {
+		background: #262c35;
+		box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+	}
+
+	.button-screencapture .ocrext-engine-item {
+		color: #90caf9;
+	}
+
+	.button-screencapture .ocrext-engine-item:hover,
+	.button-screencapture .ocrext-engine-item.selected {
+		background: #2b3a51;
+	}
+
+	#popup_translate_button,
+	.translate-button {
+		background: #e8eaed;
+		border-radius: 6px;
+		padding: 2px;
+	}
+
+	.md-render-output {
+		color: #c2c9d4;
+	}
+
+	.md-table th,
+	.md-table td {
+		border-color: #353b46;
+	}
+
+	.md-table tbody tr:nth-child(even) {
+		background: #262c35;
+	}
+
+	.md-table tbody tr:hover {
+		background: #2b3a51;
+	}
+}
+
+/* ------------------------------------------------------------------------
+   Built-in screenshot selector: Ui.Vision-style drag-select overlay shown
+   over the full-desktop capture before OCR (scripts/screencapture.js) */
+.cf-select-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	background: #111;
+	cursor: crosshair;
+	user-select: none;
+}
+
+.cf-select-overlay .cf-select-shot {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	pointer-events: none;
+}
+
+/* selection rectangle; the huge box-shadow dims everything around it */
+.cf-select-overlay .cf-select-rect {
+	position: fixed;
+	border: 2px solid #1a6ce0;
+	background: rgba(26, 108, 224, 0.12);
+	box-shadow: 0 0 0 100000px rgba(0, 0, 0, 0.45);
+	pointer-events: none;
+}
+
+.cf-select-overlay .cf-select-hint {
+	position: fixed;
+	top: 16px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 6px 14px;
+	border-radius: 16px;
+	background: rgba(0, 0, 0, 0.75);
+	color: #fff;
+	font-size: 14px;
+	pointer-events: none;
+}

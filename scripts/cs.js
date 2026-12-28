@@ -38,7 +38,42 @@
 	var OcrEngine = null;
 	var _currentOcrXhr = null;
 	var _ocrCancelled = false;
+	var _autoHideTimer = null;
+	var _copyFlashTimer = null;
+	var _copyRequestId = 0;
 	let dialogOverlay = window.__copyFishHtmlDialog__;
+	// tags this injection's dialog so a re-render never adopts a stale one
+	var INSTANCE_ID = 'cf-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+	var _dead = false; // a newer injection took over - stop handling events
+	var _onRuntimeMessage = null;
+
+	/* Stale-instance handover: reloading/updating the extension while a page
+	 * stays open leaves the previous injection's dialog DOM and its
+	 * body-delegated handlers behind. A fresh injection then adds a second
+	 * dialog and every click runs twice (the engine dropdown toggles
+	 * open+closed, the translate icons land in the hidden copy, the visible
+	 * canvas stays blank). overlay.js dispatches 'copyfish-instance-started'
+	 * when a new injection begins; the old instance reacts here by unbinding
+	 * all of its jQuery handlers and removing its DOM. */
+	document.addEventListener('copyfish-instance-started', function onHandOver() {
+		document.removeEventListener('copyfish-instance-started', onHandOver);
+		_dead = true;
+		try {
+			if (_onRuntimeMessage && browser.runtime && browser.runtime.onMessage) {
+				browser.runtime.onMessage.removeListener(_onRuntimeMessage);
+			}
+		} catch (e) { /* extension context already invalidated */ }
+		try {
+			// this jQuery copy only ever bound Copyfish handlers, so a full
+			// off() cannot touch the page's own listeners
+			$('body').off();
+			$(document).off();
+			$('.ocrext-wrapper, .ocrext-mask').remove();
+		} catch (e) { logError('stale-instance teardown failed', e); }
+	});
+	// instances that predate the handover event never answer it - clear
+	// their leftover dialogs directly
+	$('.ocrext-wrapper, .ocrext-mask').remove();
 
 	/*
 	 *  Set to true to use a JPEG image. Default is PNG
@@ -75,6 +110,8 @@
 			return true
 		} else if (OPTIONS.ocrEngine === "OcrSpaceThird") {
 			return true
+		} else if (OPTIONS.ocrEngine === "OcrLocalFast") {
+			return true
 		}
 		return result;
 	};
@@ -107,14 +144,19 @@
 		return res;
 	};
 	var _setLanguageOnUI = function () {
-		var ocrLang = (OPTIONS.ocrEngine === "OcrSpaceSecond" || OPTIONS.ocrEngine === "OcrSpaceThird") ? "Auto-Detect" : _getLanguage('OCR', OPTIONS.visualCopyOCRLang);
+		var isAutoDetect = (OPTIONS.ocrEngine === "OcrSpaceSecond" || OPTIONS.ocrEngine === "OcrSpaceThird" || OPTIONS.ocrEngine === "OcrLocalFast");
+		// Local System stores BCP-47 tags (en-US) that are not in the config
+		// list - fall back to showing the raw tag
+		var ocrLang = isAutoDetect ? "Auto-Detect" : (_getLanguage('OCR', OPTIONS.visualCopyOCRLang) || OPTIONS.visualCopyOCRLang);
 		$('.ocrext-label.ocrext-message span')
 		.text('(' + ocrLang + ')')
 		.attr({
 			title: ocrLang
 		});
-		//autodetect for second and third engine
-		if (OPTIONS.ocrEngine === "OcrSpaceSecond" || OPTIONS.ocrEngine === "OcrSpaceThird") {
+		// the label column is hidden - the language shows as a tooltip on the result box
+		$('.ocrext-ocr-message').attr('title', 'OCR language: ' + ocrLang);
+		//autodetect engines have no fixed language direction
+		if (isAutoDetect) {
 			$('.ocrext-result').attr('dir', 'ltr');
 			return
 		}
@@ -155,10 +197,10 @@
 			return data && data.ParsedResults && data.ParsedResults.length && data.ParsedResults[ 0 ].FileParseExitCode === -10;
 		};
 		var ENGINES = [
-			{ value: 'OcrSpace',       label: 'OCR Engine 1' },
-			{ value: 'OcrSpaceSecond', label: 'OCR Engine 2' },
-			{ value: 'OcrSpaceThird',  label: 'OCR Engine 3' },
-			{ value: 'OcrLocal',       label: 'Local OCR' }
+			{ value: 'OcrSpaceSecond', label: 'Ocr.Space Fast' },
+			{ value: 'OcrSpaceThird',  label: 'Ocr.Space Best' },
+			{ value: 'OcrLocalFast',   label: 'Local Fast' },
+			{ value: 'OcrLocal',       label: 'Local System' }
 		];
 
 		var _getEngineLabel = function(value) {
@@ -174,14 +216,22 @@
 
 			var $wrapper = $('<div class="ocrext-element ocrext-engine-dropdown"></div>');
 
+			// chip icon at rest; swapped for a spinning refresh while an
+			// engine switch re-runs the OCR (class ocrext-engine-busy)
+			var ICON_ENGINE = '<svg class="ocrext-engine-icon-idle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>';
+			var ICON_SPIN = '<svg class="ocrext-engine-icon-spin" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
 			var $btn = $('<button class="ocrext-element ocrext-engine-btn mdl-button mdl-js-button mdl-button--raised mdl-js-ripple-effect mdl-button--colored">' +
+				ICON_ENGINE + ICON_SPIN +
 				'<span class="ocrext-engine-btn-label">' + currentLabel + '</span>' +
 				'<span class="ocrext-engine-btn-arrow">&#9660;</span>' +
 				'</button>');
 
 			var $panel = $('<div class="ocrext-engine-panel"></div>');
 			$.each(ENGINES, function(i, e) {
-				if (e.value === 'OcrLocal' && !localOcrInstalled) return;
+				// both local engines need the XModule2 app - hide them without it
+				if ((e.value === 'OcrLocal' || e.value === 'OcrLocalFast') && !localOcrInstalled) return;
+				// Linux: the platform engine IS ocrs, so Local System duplicates Local Fast
+				if (e.value === 'OcrLocal' && /Linux/.test(navigator.platform)) return;
 				var $item = $('<div class="ocrext-engine-item' +
 					(OPTIONS.ocrEngine === e.value ? ' selected' : '') +
 					'" data-engine="' + e.value + '">' +
@@ -193,6 +243,75 @@
 			$wrapper.append($btn).append($panel);
 			$btnContainer.append($wrapper);
 			componentHandler.upgradeElement($btn.get(0));
+			_fitFooterButtons();
+
+			// The stored flag used to be written ONLY by the settings page, so
+			// a freshly installed XModule2 stayed hidden here until the user
+			// happened to open the settings. Ask the background for a live
+			// answer and redraw once if it disagrees (equal answers stop the
+			// recursion, so this cannot loop).
+			try {
+				browser.runtime.sendMessage({ evt: 'xmodule2CheckInstalled' }).then(function (res) {
+					var installed = !!(res && res.installed);
+					if (installed !== !!OPTIONS.localOcrInstalled) {
+						OPTIONS.localOcrInstalled = installed;
+						_drawEngineSelector();
+					}
+				}).catch(function () {});
+			} catch (e) {}
+		};
+
+		/* Show full button labels whenever they fit on one footer line and
+		 * collapse to icons only when they truly don't - measured, not a
+		 * guessed breakpoint (which showed icons in windows with plenty of
+		 * room). Re-run whenever the window width or the engine label changes. */
+		var _fitFooterButtons = function () {
+			var $footer = $('.ocrext-wrapper .ocrext-footer');
+			if (!$footer.length || !$footer.is(':visible')) {
+				return;
+			}
+			// the measure class shows the labels at natural, unshrunk widths;
+			// scrollWidth can't be used because the row is justified flex-end
+			// and overflows leftward, which scrollWidth ignores
+			$footer.addClass('ocrext-measure').removeClass('ocrext-icons-only');
+			var needed = 0;
+			var $items = $footer.find('.ocrext-btn-container').children(':visible');
+			$items.each(function () {
+				needed += Math.ceil($(this).outerWidth(true));
+			});
+			needed += Math.max(0, $items.length - 1) * 8; // flex gap
+			var quickW = Math.ceil($footer.find('.ocrext-quickselect-btn-container').outerWidth(true));
+			// $footer.width() is the content box the two containers share;
+			// +1 tolerates subpixel rounding
+			var collapse = (quickW + needed) > $footer.width() + 1;
+			$footer.removeClass('ocrext-measure').toggleClass('ocrext-icons-only', collapse);
+		};
+
+		/* While OCR runs, the result box shows which engine is being called plus
+		 * a live elapsed timer ("Calling Ocr.Space API ... 2.3s") instead of a
+		 * frozen "N/A". The engine is read on every tick, so a mid-run fallback
+		 * to the cloud engine updates the text by itself. Stopped from the single
+		 * $process exit point in _processOCRTranslate (that chain runs
+		 * synchronously, so no tick can slip in after the result is written)
+		 * and from reset() for a dialog closed mid-OCR. */
+		var _ocrProgressTimer = null;
+		var _startOcrProgress = function (startTime) {
+			clearInterval(_ocrProgressTimer);
+			_ocrProgressTimer = setInterval(function () {
+				var isLocal = OcrEngine === 'OcrLocal' || OcrEngine === 'OcrLocalFast';
+				var elapsed = Date.now() - startTime;
+				// cycling ellipsis (. .. ...), one step per 400ms - LAST on the
+				// line, so the growing dots never shift the timer around
+				var dots = '.'.repeat(1 + Math.floor(elapsed / 400) % 3);
+				var text = (isLocal ? 'Calling local OCR' : 'Calling Ocr.Space API') +
+					' ' + (elapsed / 1000).toFixed(1) + 's ' + dots;
+				$('.ocrext-ocr-message').val(text);
+				$('#popup_support_text').text(text);
+			}, 100);
+		};
+		var _stopOcrProgress = function () {
+			clearInterval(_ocrProgressTimer);
+			_ocrProgressTimer = null;
 		};
 
 	// Background mask
@@ -480,6 +599,8 @@
 				// visualCopyAutoProcess: '',
 				visualCopyOCRFontSize: '',
 				copyAfterProcess: '',
+				autoHideDelay: '',
+				windowStage: '',
 				copyType: '',
 				visualCopySupportDicts: '',
 				useTableOcr: '',
@@ -489,11 +610,16 @@
 				openGrabbingScreenHotkey: 0,
 				closePanelHotkey: 0,
 				copyTextHotkey: 0,
-				ocrEngine: '',
-				status: null
+				ocrEngine: ''
 			};
 			browser.storage.sync.get(theseOptions, function (opts) {
 				opts.visualCopyTextOverlay = 1;
+				// '' = engine never chosen (options.js normalizes it too, but only
+				// once the settings page is opened): the OCR dispatch compares
+				// against concrete engine ids and has no branch for '', so an
+				// unset value must resolve to the default here or the first OCR
+				// never starts - spinner and "N/A" forever
+				if (!opts.ocrEngine) opts.ocrEngine = 'OcrSpaceSecond';
 				OPTIONS = opts;
 				// set the global options here
 				$optsDfd.resolve();
@@ -530,11 +656,8 @@
 	 		let config= response.config;
 	 		let htmlStr= response.htmlStr;
 
-	 		if (OPTIONS.status !== "PRO+") {
-	 			$('.translate-text-tab').addClass('disabled');
-	 		} else {
-	 			$('.copyfish-text-translate').css('display', 'flex');
-	 		}
+	 		// no more PRO gating - translation is available for everyone
+	 		$('.copyfish-text-translate').css('display', 'flex');
 	 		HTMLSTRCOPY = htmlStr;
 				//works on PC, but not Mac/Linux? OCRTranslator.APPCONFIG = APPCONFIG = JSON.parse(config[0]);
 				// Note: it seems like with jQuery 3+,  $.get (ajax) directly returns a json object if you're loading a json file
@@ -643,18 +766,25 @@
 			_setLanguageOnUI();
 			_setOCRFontSize();
 			_drawEngineSelector();
+			if (image_parse_mode) {
+				// imageUrl is already the source; no screenshot needed.
+				getOptionsCallback({}, $canOrig, $can, $dialog, image_parse_mode, imageUrl, $captureComplete);
+				return;
+			}
 			setTimeout(function () {
 				if (isFirefox) {
 					browser.runtime.sendMessage({
 						evt: 'capture-screen'
 					}).then(function (response) {
-						getOptionsCallback(response, $canOrig, $can, $dialog, image_parse_mode, imageUrl, $captureComplete)
+						if (!response || response.error) { $captureComplete.reject(); return; }
+						getOptionsCallback(response, $canOrig, $can, $dialog, image_parse_mode, imageUrl, $captureComplete);
 					});
 				} else {
 					browser.runtime.sendMessage({
 						evt: 'capture-screen'
 					}, function (response) {
-						getOptionsCallback(response, $canOrig, $can, $dialog, image_parse_mode, imageUrl, $captureComplete)
+						if (chrome.runtime.lastError || !response || response.error) { $captureComplete.reject(); return; }
+						getOptionsCallback(response, $canOrig, $can, $dialog, image_parse_mode, imageUrl, $captureComplete);
 					});
 				}
 			}, 150);
@@ -692,6 +822,9 @@
 					width: width,
 					height: height,
 				});
+				// size the window to the captured image; the stylesheet's
+				// min-width (footer buttons) and max-width still clamp it
+				$dialog.css('width', Math.round(width + 32) + 'px');
 				var ctxOrig = $canOrig.get(0).getContext('2d');
 				//var ctxOrig = setupCanvas($canOrig.get(0));
 				//var ctx = setupCanvas($can.get(0));
@@ -703,10 +836,20 @@
 					ctxOrig.drawImage(img, sx, sy, scaledWidth, scaledHeight, 0, 0, scaledWidth, scaledHeight)
 					ctx.drawImage(img, sx, sy, scaledWidth, scaledHeight, 0, 0, width, height); // Or at whatever offset you like
 				}
+				// restore the size chosen via title-bar clicks last time
+				$dialog.removeClass('ocrext-wrapper-minimized ocrext-wrapper-nano');
+				if (OPTIONS.windowStage === 'minimized') {
+					$dialog.addClass('ocrext-wrapper-minimized');
+				} else if (OPTIONS.windowStage === 'nano') {
+					$dialog.addClass('ocrext-wrapper-minimized ocrext-wrapper-nano');
+				}
 				$dialog.css({
 					opacity: 1,
 					bottom: WIDGETBOTTOM
 				});
+				// the dialog was just sized to the capture - re-check whether
+				// the footer has room for full button labels
+				_fitFooterButtons();
 				$captureComplete.resolve();
 			});
 	}
@@ -771,24 +914,22 @@
 	 */
 	function _postToOCR($ocrPromise, postData, attempt, second_engine = false, third_engine = false) {
 		if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
-		var formData = new FormData();
-		OPTIONS && OPTIONS.useTableOcr && !third_engine && (formData.append('isTable', true));
-		
+		var ocrMsg = {
+			evt: 'fetch-ocr',
+			fileName: postData.fileName,
+			OCREngine: third_engine ? "3" : (second_engine ? "2" : "1"),
+			isTable: !!(OPTIONS && OPTIONS.useTableOcr && !third_engine),
+			// Engine 3 returns no overlay data — do not request it
+			isOverlayRequired: !!(OPTIONS.visualCopyTextOverlay && !third_engine)
+		};
+
 		// Engine 1: send explicit language code; Engine 2+3: send 'auto' (API auto-detects)
 		if (!second_engine && !third_engine && postData.language) {
-			formData.append('language', postData.language);
+			ocrMsg.language = postData.language;
 		} else if (second_engine || third_engine) {
-			formData.append('language', 'auto');
+			ocrMsg.language = 'auto';
 		}
-		
-		formData.append('file', postData.blob, postData.fileName);
-		formData.append('OCREngine', third_engine ? "3" : (second_engine ? "2" : "1"));
-		
-		// Engine 3 returns no overlay data — do not request it
-		if (OPTIONS.visualCopyTextOverlay && !third_engine) {
-			formData.append('isOverlayRequired', true);
-		}
-		
+
 
 		_getOCRServer().done(function (serverId) {
 			if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
@@ -798,147 +939,124 @@
 			var ocrAPIInfo = $.grep(serverList, function (el) {
 				return el.id === serverId;
 			})[ 0 ];
-			formData.append('apikey', ocrAPIInfo.ocr_api_key);
+			ocrMsg.apikey = ocrAPIInfo.ocr_api_key;
+			ocrMsg.url = ocrAPIInfo.ocr_api_url;
+			ocrMsg.timeout = APPCONFIG.ocr_timeout;
 			attempt += 1;
 			startTime = Date.now();
-			_currentOcrXhr = $.ajax({
-				url: ocrAPIInfo.ocr_api_url,
-				data: formData,
-				dataType: 'json',
-				cache: false,
-				contentType: false,
-				processData: false,
-				timeout: APPCONFIG.ocr_timeout,
-				type: 'POST',
-				success: function (data) {
-					var result;
-					data = data || {};
-					// retry if any error condition is met and if any servers are still available
-					if ((typeof data === 'string' ||
-						// OCRExitCode = -10 corresponds to a parse error due to malformed/blurry image. Not the server's fault
-						data.IsErroredOnProcessing ||
-						data.OCRExitCode !== 1) && !_isImageParseError(data) &&
-						attempt < maxAttempts) {
-						// sometimes an error string is returned
-					if (isFirefox) {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}).then(function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					} else {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}, function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
+
+			// Convert blob to base64 so it can be passed to the background service worker.
+			// The actual fetch is made from background.js to avoid CORS: content scripts
+			// send XHRs with the page origin, the background sends with the extension origin.
+			var reader = new FileReader();
+			reader.onloadend = function() {
+				if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
+				ocrMsg.base64image = reader.result;
+
+				// Safety timeout in case the service worker is terminated and never responds.
+				// Background.js has its own 15s abort, but if the SW dies the callback is never called.
+				var _ocrClientTimer = setTimeout(function() {
+					if (_currentOcrXhr) {
+						_currentOcrXhr = null;
+						$ocrPromise.reject({ type: 'OCR', stat: 'OCR request timed out', message: 'OCR request timed out', details: null, code: null });
 					}
-					return false;
-				}
-				if (typeof data === 'string') {
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: 'OCR conversion failed',
-						message: data,
-						details: data,
-						code: data
-					});
-				} else if (data.IsErroredOnProcessing) {
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: 'OCR conversion failed',
-						message: data.ErrorMessage,
-						details: data.ErrorDetails,
-						code: data.OCRExitCode
-					});
-				} else if (data.OCRExitCode === 1) {
-					browser.runtime.sendMessage({
-						evt: 'set-server-responsetime',
-						serverId: ocrAPIInfo.id,
-						serverResponseTime: (Date.now() - startTime) / 1000
-					});
-					var parsed = data.ParsedResults && data.ParsedResults[0];
-					$ocrPromise.resolve(parsed ? parsed.ParsedText : '', parsed ? parsed.TextOverlay : null);
+				}, (ocrMsg.timeout || 15000) + 10000);
+
+				_currentOcrXhr = {
+					abort: function() {
+						clearTimeout(_ocrClientTimer);
+						_currentOcrXhr = null;
+						$ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' });
+					}
+				};
+
+				var handleResponse = function(response) {
+					clearTimeout(_ocrClientTimer);
+					_currentOcrXhr = null;
+					if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
+					response = response || {};
+
+					if (response.type === 'success') {
+						var data = response.data || {};
+						var result;
+						// retry if any error condition is met and if any servers are still available
+						if ((typeof data === 'string' ||
+							// OCRExitCode = -10 corresponds to a parse error due to malformed/blurry image. Not the server's fault
+							data.IsErroredOnProcessing ||
+							data.OCRExitCode !== 1) && !_isImageParseError(data) &&
+							attempt < maxAttempts) {
+							if (isFirefox) {
+								browser.runtime.sendMessage({ evt: 'set-server-responsetime', serverId: ocrAPIInfo.id, serverResponseTime: -1 }).then(function() {
+									OCRTranslator.setStatus('progress', 'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
+									_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
+								});
+							} else {
+								browser.runtime.sendMessage({ evt: 'set-server-responsetime', serverId: ocrAPIInfo.id, serverResponseTime: -1 }, function() {
+									OCRTranslator.setStatus('progress', 'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
+									_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
+								});
+							}
+							return;
+						}
+						if (typeof data === 'string') {
+							$ocrPromise.reject({ type: 'OCR', stat: 'OCR conversion failed', message: data, details: data, code: data });
+						} else if (data.IsErroredOnProcessing) {
+							$ocrPromise.reject({ type: 'OCR', stat: 'OCR conversion failed', message: data.ErrorMessage, details: data.ErrorDetails, code: data.OCRExitCode });
+						} else if (data.OCRExitCode === 1) {
+							browser.runtime.sendMessage({ evt: 'set-server-responsetime', serverId: ocrAPIInfo.id, serverResponseTime: (Date.now() - startTime) / 1000 });
+							var parsed = data.ParsedResults && data.ParsedResults[0];
+							$ocrPromise.resolve(parsed ? parsed.ParsedText : '', parsed ? parsed.TextOverlay : null);
+						} else {
+							result = data.ParsedResults && data.ParsedResults[0];
+							$ocrPromise.reject({ type: 'OCR', stat: 'OCR conversion failed', message: result ? result.ErrorMessage : '', details: result ? result.ErrorDetails : '', code: result ? result.FileParseExitCode : data.OCRExitCode });
+						}
+					} else {
+						if (attempt < maxAttempts) {
+							if (isFirefox) {
+								browser.runtime.sendMessage({ evt: 'set-server-responsetime', serverId: ocrAPIInfo.id, serverResponseTime: -1 }).then(function() {
+									OCRTranslator.setStatus('progress', 'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
+									_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
+								});
+							} else {
+								browser.runtime.sendMessage({ evt: 'set-server-responsetime', serverId: ocrAPIInfo.id, serverResponseTime: -1 }, function() {
+									OCRTranslator.setStatus('progress', 'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
+									_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
+								});
+							}
+							return;
+						}
+						var stat;
+						if (response.type === 'timeout') {
+							stat = 'OCR request timed out';
+						} else if (response.type === 'http-error') {
+							var httpStatusText = {
+								400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
+								404: 'Not Found', 429: 'Too Many Requests', 500: 'Internal Server Error',
+								502: 'Bad Gateway', 503: 'Service Unavailable'
+							};
+							var statusDesc = httpStatusText[response.status] || 'HTTP Error';
+							stat = 'OCR API responded with error code: ' + response.status + ' “' + statusDesc + '”';
+							if (response.body && response.body.error) {
+								stat += ' — ' + response.body.error;
+							}
+							if (response.body && response.body.details) {
+								stat += ' | ' + JSON.stringify(response.body.details);
+							}
+						} else {
+							stat = 'No internet connection, or can not reach OCR server';
+						}
+						$ocrPromise.reject({ type: 'OCR', stat: stat, message: stat, details: null, code: null });
+					}
+				};
+
+				if (isFirefox) {
+					browser.runtime.sendMessage(ocrMsg).then(handleResponse);
 				} else {
-					result = data.ParsedResults && data.ParsedResults[0];
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: 'OCR conversion failed',
-						message: result ? result.ErrorMessage : '',
-						details: result ? result.ErrorDetails : '',
-						code: result ? result.FileParseExitCode : data.OCRExitCode
-					});
+					browser.runtime.sendMessage(ocrMsg, handleResponse);
 				}
-			},
-			error: function (x, t) {
-				var errData;
-				var stat;
-				if (t === 'abort') {
-					$ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' });
-					return;
-				}
-				if (attempt < maxAttempts) {
-					if (isFirefox) {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}).then(function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					} else {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}, function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					}
-					return false;
-				}
-				try {
-					errData = JSON.parse(x.responseText);
-				} catch (e) {
-					errData = '';
-				}
-				if (t === 'timeout') {
-					stat = 'OCR request timed out';
-				} else if (x.status === 404) {
-					stat = 'OCR service is currently unavailable';
-				} else if (t == 'error') {
-						// Probably no internet connection or server is not reached...
-						stat = 'No internet connection, or can not reach OCR server';
-					} else {
-						stat = 'An error occurred during OCR';
-					}
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: stat,
-						message: stat,
-						details: null,
-						code: null,
-						data: errData
-					});
-				}
-			});
-});
+			};
+			reader.readAsDataURL(postData.blob);
+	});
 }
 
 
@@ -970,6 +1088,26 @@ function adjustHeightScreenCapture() {
 	 *
 	 */
 
+	/* A local engine is selected but XModule2 is uninstalled or broken:
+	 * switch to the cloud Ocr.Space Fast engine and redo the OCR silently
+	 * instead of dead-ending in an error dialog. The engine dropdown shows
+	 * the change; the user can switch back once XModule2 works again. */
+	 var _fallbackToCloudEngine = function (errMsg) {
+	 	console.log('Copyfish: local OCR unavailable, falling back to Ocr.Space Fast.', errMsg);
+	 	// TRANSIENT fallback: this OCR runs on the cloud engine and the
+	 	// dropdown shows it, but the STORED engine choice is left alone — a
+	 	// one-off hiccup (host restart, first-connect race) must not silently
+	 	// reset the settings page back to Ocr.Space Fast. The next capture
+	 	// tries the user's chosen local engine again.
+	 	OPTIONS.ocrEngine = 'OcrSpaceSecond';
+	 	OcrEngine = OPTIONS.ocrEngine;
+	 	_drawEngineSelector();
+	 	_setLanguageOnUI();
+	 	// show on the dropdown itself that the OCR is being redone
+	 	$('.ocrext-engine-btn').addClass('ocrext-engine-busy');
+	 	onOCRReprocess();
+	 };
+
 	 const _processOCRTranslate = (request={}) => {
 		// var data = new FormData();
 		var dataURI;
@@ -977,6 +1115,15 @@ function adjustHeightScreenCapture() {
 		var $ocr = $.Deferred();
 		var $process = $.Deferred();
 		var ocrStartTime = Date.now();
+		clearTimeout(_autoHideTimer); // a fresh OCR run cancels any pending auto-hide
+		clearTimeout(_copyFlashTimer);
+		_copyRequestId++; // ignore a response for the previous OCR result
+		$('.ocrext-copy-warning').remove();
+		// reset the copy button from a previous "Copied" state (incl. the
+		// width lock, which would skew the footer fit measurement)
+		$('.ocrext-ocr-copy').attr('title', 'Copy to clipboard').removeClass('ocrext-copied')
+		.css('min-width', '')
+		.find('.ocrext-btn-text').text('Copy to clipboard');
 		var $canOrig = $('#ocrext-canOrig');
 		let $capturedImage = $('.copyfish-image-view');
 		var dims = {
@@ -1019,6 +1166,23 @@ function adjustHeightScreenCapture() {
 				}
 				OCRTranslator.setStatus('success', successMsg);
 				OCRTranslator.enableContent();
+				// auto-hide: "never" keeps the window open; 0 closes it right away
+				// (window is effectively not shown), 1/5/10 slide it away after that delay.
+				// Only for the floating window on web pages - the dedicated
+				// screencapture/ocr tabs (extension pages) always stay open.
+				var isExtensionPage = /-extension:$/.test(location.protocol);
+				var autoHideSec = parseInt(OPTIONS.autoHideDelay, 10);
+				if (!isNaN(autoHideSec) && !isExtensionPage) {
+					clearTimeout(_autoHideTimer);
+					if (autoHideSec === 0) {
+						onOCRClose();
+					} else {
+						_autoHideTimer = setTimeout(function () {
+							$('.ocrext-wrapper').addClass('ocrext-slide-out');
+							_autoHideTimer = setTimeout(onOCRClose, 260);
+						}, autoHideSec * 1000);
+					}
+				}
 			})
 			.fail(function (err) {
 					// All API failure handling is done here, the AJAX callbacks simply relay
@@ -1040,10 +1204,14 @@ function adjustHeightScreenCapture() {
 			.always(function () {
 					// dereference expensive objects, just in case
 					// everything terminates with $process, single point of extry/exit
+					_stopOcrProgress();
 					dataURI = null;
 					ocrPostData = null;
 					$canOrig = null;
 					$ocr = null;
+					// OCR finished (either way) - stop the engine-switch and redo spinners
+					$('.ocrext-engine-btn').removeClass('ocrext-engine-busy');
+					$('.ocrext-ocr-sendocr').removeClass('ocrext-busy');
 					onOCRCopy(true)
 				});
 			$ocr
@@ -1088,6 +1256,7 @@ return false;
 			OCRTranslator.checkDesktopCaptureModule();
 			OCRTranslator.setStatus('progress',
 				browser.i18n.getMessage('ocrProgressStatus'), true);
+			_startOcrProgress(ocrStartTime);
 			// POST to OCR.
 			ocrPostData = {};
 			ocrPostData.language = OPTIONS.visualCopyOCRLang;
@@ -1114,6 +1283,30 @@ return false;
 						_postToOCR($ocr, ocrPostData, 0, true);
 					} else if (OcrEngine === "OcrSpaceThird") {
 						_postToOCR($ocr, ocrPostData, 0, false, true);
+					} else if (OcrEngine === "OcrLocalFast") {
+						// Local Fast: the ocrs engine on the XModule2 native host
+						// (ocr_image with engine 'ocrs' - cross-platform, Latin script)
+						browser.runtime.sendMessage({
+							evt: 'captureScreenLocalFastOcr',
+							imagepath: dataURI
+						}).then(function (data) {
+							data = (data && data.result) || {};
+							if (typeof data === 'string') {
+								// XModule2 unreachable/broken - switch to the cloud
+								// engine and redo instead of showing an error dialog
+								_fallbackToCloudEngine(data);
+							} else if (data.ParsedResults && data.ParsedResults.length) {
+								$ocr.resolve(data.ParsedResults[ 0 ].ParsedText, data.ParsedResults[ 0 ].TextOverlay);
+							} else {
+								$ocr.reject({
+									type: 'OCR',
+									stat: 'OCR conversion failed',
+									message: 'Local Fast OCR returned no result',
+									details: null,
+									code: null
+								});
+							}
+						});
 					}
 				});
 			} else {
@@ -1145,13 +1338,9 @@ return false;
 							data = data.result || {};
 							
 							if (typeof data === 'string') {
-								$ocr.reject({
-									type: 'OCR',
-									stat: 'OCR conversion failed',
-									message: data,
-									details: data,
-									code: data
-								});
+								// XModule2 unreachable/broken - switch to the cloud
+								// engine and redo instead of surfacing the error
+								_fallbackToCloudEngine(data);
 							} else if (data.IsErroredOnProcessing) {
 								$ocr.reject({
 									type: 'OCR',
@@ -1179,6 +1368,30 @@ return false;
 						_postToOCR($ocr, ocrPostData, 0, true);
 					} else if (OcrEngine === "OcrSpaceThird") {
 						_postToOCR($ocr, ocrPostData, 0, false, true);
+					} else if (OcrEngine === "OcrLocalFast") {
+						// Local Fast: the ocrs engine on the XModule2 native host
+						// (ocr_image with engine 'ocrs' - cross-platform, Latin script)
+						browser.runtime.sendMessage({
+							evt: 'captureScreenLocalFastOcr',
+							imagepath: dataURI
+						}).then(function (data) {
+							data = (data && data.result) || {};
+							if (typeof data === 'string') {
+								// XModule2 unreachable/broken - switch to the cloud
+								// engine and redo instead of showing an error dialog
+								_fallbackToCloudEngine(data);
+							} else if (data.ParsedResults && data.ParsedResults.length) {
+								$ocr.resolve(data.ParsedResults[ 0 ].ParsedText, data.ParsedResults[ 0 ].TextOverlay);
+							} else {
+								$ocr.reject({
+									type: 'OCR',
+									stat: 'OCR conversion failed',
+									message: 'Local Fast OCR returned no result',
+									details: null,
+									code: null
+								});
+							}
+						});
 					}
 				});
 			}
@@ -1436,10 +1649,11 @@ return false;
 
 	function onOCRClose(e) {
 		e && e.stopPropagation();
+		clearTimeout(_autoHideTimer);
 		if (OCRTranslator.state === 'disabled') {
 			return true;
 		}
-		$('.ocrext-wrapper').removeClass('ocrext-wrapper-minimized ocrext-wrapper-nano');
+		$('.ocrext-wrapper').removeClass('ocrext-wrapper-minimized ocrext-wrapper-nano ocrext-slide-out');
 		$('.ocrext-nano-title').css('display', ''); // clear inline style from nano mode
 		OCRTranslator.disable();
 		browser.runtime.sendMessage({
@@ -1448,42 +1662,58 @@ return false;
 	}
 
 
-	function fireCopy(text) {
-		var copyDiv;
-		copyDiv = document.createElement('div');
-		copyDiv.contentEditable = true;
-		copyDiv.style = "white-space:pre-wrap;"
-		document.body.appendChild(copyDiv);
-		copyDiv.textContent = text;
-		copyDiv.unselectable = 'off';
-		copyDiv.classList.add('copy-hidden');
-		copyDiv.focus();
-		document.execCommand('SelectAll');
-		document.execCommand('Copy', false, null);
-		document.body.removeChild(copyDiv);
-		return true
+	async function fireCopy(text) {
+		try {
+			return await browser.runtime.sendMessage({ evt: 'copy', text: text });
+		} catch (e) {
+			return { success: false };
+		}
 	}
-	const onOCRCopy = (translateAuto = false) => {
-		/*Copy button click handler*/
-		if (translateAuto && !OPTIONS.copyAfterProcess) {
+	const onOCRCopy = async (translateAuto = false) => {
+		/*Copy button click handler. translateAuto: false/'manual' = user action,
+		 *true = auto-copy after OCR (only if the option is on) */
+		const isManual = !translateAuto || translateAuto === 'manual';
+		if (!isManual && !OPTIONS.copyAfterProcess) {
 			return false;
 		}
 		let messageTextArea = $('.ocrext-ocr-message');
 		var message = messageTextArea.val();
-		let activeTab = $('div[aria-selected="true"]');
+		const requestId = ++_copyRequestId;
+		clearTimeout(_copyFlashTimer);
+		$('.ocrext-copy-warning').remove();
+		$('.ocrext-ocr-copy').attr('title', 'Copy to clipboard').removeClass('ocrext-copied')
+			.css('min-width', '').find('.ocrext-btn-text').text('Copy to clipboard');
 		var text = null;
-		let animatedText = translateAuto && typeof translateAuto=='object' ? (obj) => {
-			let oldText = obj ? $(obj).text() : 'Copy to clipboard';
-			let objElm = obj && $(obj) || $('.ocrext-ocr-copy');
+		// label updates go to the inner span so the button's icon survives
+		const _copyBtnLabel = (txt) => {
+			const $btn = $('.ocrext-ocr-copy');
+			const $span = $btn.find('.ocrext-btn-text');
+			($span.length ? $span : $btn).text(txt);
+			return $btn;
+		};
+		let animatedText = isManual ? () => {
+			// manual copy: flash the Copied state in place. No fadeOut - hiding
+			// the button collapsed the flex row and made the other buttons jump.
+			const $btn = $('.ocrext-ocr-copy');
 			// Lock the button's current width before swapping text so the row never reflows.
-			objElm.css('min-width', objElm.outerWidth() + 'px');
-			objElm.text('Copied!');
-			objElm.fadeOut(1000, function () {
-				$(this).text(oldText).fadeIn(1500);
-			});
-		} : () => { };
+			$btn.css('min-width', $btn.outerWidth() + 'px');
+			_copyBtnLabel('Copied ✓').addClass('ocrext-copied');
+			clearTimeout(_copyFlashTimer);
+			_copyFlashTimer = setTimeout(function () {
+				if (_dead || requestId !== _copyRequestId) return;
+				_copyBtnLabel('Copy to clipboard');
+				$btn.removeClass('ocrext-copied').css('min-width', '').attr('title', 'Copy to clipboard');
+			}, 1500);
+		} : () => {
+			// auto-copy ran: show the state on the button itself. Lock the
+			// width first so the button keeps its size with the shorter label.
+			const $btn = $('.ocrext-ocr-copy');
+			$btn.css('min-width', $btn.outerWidth() + 'px');
+			_copyBtnLabel('Copied ✓').addClass('ocrext-copied')
+			.attr('title', 'Auto-copy is on - the text is already in your clipboard');
+		};
 
-		if (!translateAuto) {
+		if (isManual) {
 			text = message;
 		} else {
 			switch (OPTIONS.copyType) {
@@ -1497,17 +1727,24 @@ return false;
 				text = message;
 			}
 		}
-		if (activeTab.length === 0) {
-			let isCopied = fireCopy(text);
-			if (isCopied) {
-				animatedText();
+		const result = await fireCopy(text);
+		if (_dead || requestId !== _copyRequestId || messageTextArea.val() !== message) return false;
+		if (result && result.success === true) {
+			animatedText();
+			if (result.method === 'xmodule') {
+				$('.ocrext-ocr-copy').attr('title', 'Copied to clipboard using XModule');
 			}
-		} else {
-			let isCopied = fireCopy(text);
-			if (isCopied) {
-				animatedText();
-			}
+			return true;
 		}
+		const warning = 'Copy failed. Install or update XModule to copy independently of the browser.';
+		$('.ocrext-ocr-copy').attr('title', warning);
+		const $warning = $('<div class="ocrext-element ocrext-copy-warning" role="alert"></div>')
+			.css({ padding: '8px 12px', color: '#713f12', background: '#fef3c7', fontSize: '13px' })
+			.text(warning + ' ');
+		$warning.append($('<a class="ocrext-copy-setup" href="#">Set up XModule</a>')
+			.css({ color: '#713f12', textDecoration: 'underline' }));
+		$warning.insertBefore($('.ocrext-wrapper .ocrext-footer'));
+		return false;
 	}
 
 
@@ -1533,8 +1770,12 @@ return false;
 			this._initialized = false;
 			let $readyMsgDialog = _bootStrapMessageDialog()
 			$ready = _bootStrapResources();
-			// listen to runtime messages from other pages, mainly the background page
-			browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
+			// listen to runtime messages from other pages, mainly the background page.
+			// kept by reference so the stale-instance handover can unhook it
+			_onRuntimeMessage = (request, sender, sendResponse) => {
+				if (_dead) {
+					return;
+				}
 				if (sender.tab) {
 					return true;
 				}
@@ -1725,9 +1966,10 @@ return false;
 					sendResponse(src);
 
 				}else if (request.evt === "getDevicePixelRatio") {
-					sendResponse(devicePixelRatio);					
+					sendResponse(devicePixelRatio);
 				}
-			});
+			};
+			browser.runtime.onMessage.addListener(_onRuntimeMessage);
 $(document).ready(function () {
 	if (!self._initialized && !self._initializing) {
 		$ready.done(function () {
@@ -1743,14 +1985,16 @@ showNativeAppSupportMeessage: function () {
 		label: 'Download the helper app',
 		cb: () => {
 			dialogOverlay.closeDialog();
-			window.open('https://ui.vision/rpa/x/download','_blank');
+			// page context can't open extension URLs; the background opens
+			// the settings page on the Local OCR tab for us
+			browser.runtime.sendMessage({ evt: 'openXmoduleSettings' });
 		}
 	},
 	{
 		label: 'Read more',
 		cb: () => {
 			dialogOverlay.closeDialog();
-			window.open('https://ocr.space/rd/copyfish?help=desktop','_blank');
+			window.open('https://go.ui.vision/copyfish?help=desktop&version=' + encodeURIComponent(browser.runtime.getManifest().version), '_blank');
 		}
 	},
 	{
@@ -1766,6 +2010,10 @@ showNativeAppSupportMeessage: function () {
 	}
 },
 _initialize: function () {
+			// idempotent: a second 'isavailable' must not render a second dialog
+			if (this._initialized) {
+				return;
+			}
 			// kind of like using a lock
 			this._initializing = false;
 			this._initialized = true;
@@ -1794,12 +2042,25 @@ _initialize: function () {
 		},
 
 		initWidgets: function () {
+			// never two dialogs: drop any wrapper an older injection left behind
+			$('.ocrext-wrapper').remove();
 			$('body').append(HTMLSTRCOPY);
-			if (OPTIONS.status.toLowerCase() === 'free plan') {
-				$('.ocrext-title span').text(appName);
-			} else {
-				$('.ocrext-title span').text(appName + " " + OPTIONS.status);
+			$('.ocrext-wrapper').attr('data-copyfish-instance', INSTANCE_ID);
+			// icons are the safe default: labels never wrap while the dialog
+			// is hidden and unmeasurable; the first visible fit check expands
+			$('.ocrext-wrapper .ocrext-footer').addClass('ocrext-icons-only');
+			// The dialog animates to the size of each capture AFTER the explicit
+			// fit calls have run (their measure then reflects the old width and
+			// the labeled buttons wrap - the shifted footer during the first
+			// processing). Re-fit on every footer size change instead of chasing
+			// the individual resize paths. Converges: a fit that changes nothing
+			// leaves the size alone, so the observer goes quiet.
+			if (typeof ResizeObserver === 'function') {
+				new ResizeObserver(function () {
+					_fitFooterButtons();
+				}).observe($('.ocrext-wrapper .ocrext-footer').get(0));
 			}
+			$('.ocrext-title span').text(appName);
 			// set paragraph font
 			_setLanguageOnUI();
 			// set OCR font size
@@ -1858,10 +2119,25 @@ _initialize: function () {
 		 		}
 		 	})
 		 	.on('click', '.ocrext-ocr-recapture', onOCRRecapture)
+		 	.on('click', '.ocrext-ocr-sendocr', function () { $(this).addClass('ocrext-busy'); })
 		 	.on('click', '.ocrext-ocr-sendocr', onOCRRedo)
 		 	.on('click', '.ocrext-ocr-desktop-recapture', onOcrDesktopRecapture)
 		 	.on('click', '.ocrext-closeToolbar-link', onOCRClose)
-		 	.on('click', '.ocrext-ocr-copy', onOCRCopy)
+			.on('click', '.ocrext-copy-setup', function (e) {
+				e.preventDefault();
+				browser.runtime.sendMessage({ evt: 'openXmoduleSettings' });
+			})
+		 	.on('click', '.ocrext-ocr-copy', function () {
+		 		// explicit flag - passing the raw event object used to route the
+		 		// click into the auto-copy branch (or nowhere at all)
+		 		onOCRCopy('manual');
+		 	})
+		 	.on('input ocrResultChanged', '.ocrext-ocr-message', function () {
+		 		// size the result box to its content (40-170px) - no big empty
+		 		// area under short results
+		 		this.style.height = 'auto';
+		 		this.style.height = Math.min(Math.max(this.scrollHeight + 2, 40), 170) + 'px';
+		 	})
 		 	.on('click', '.ocrext-engine-btn', function (e) {
 		 		e.stopPropagation();
 		 		var $panel = $(this).siblings('.ocrext-engine-panel');
@@ -1878,6 +2154,8 @@ _initialize: function () {
 		 			OcrEngine = OPTIONS.ocrEngine;
 		 			_drawEngineSelector();
 		 			_setLanguageOnUI();
+		 			// show on the dropdown itself that the OCR is being redone
+		 			$('.ocrext-engine-btn').addClass('ocrext-engine-busy');
 		 			onOCRReprocess();
 		 		});
 		 	})
@@ -1890,18 +2168,26 @@ _initialize: function () {
 		 	.on('click', 'header.ocrext-header', function () {
 		 		/*click handler for header — cycles: full → minimized → nano → full*/
 		 		var $wrapper = $('.ocrext-wrapper');
+		 		var stage;
 		 		if ($wrapper.hasClass('ocrext-wrapper-nano')) {
 		 			// stage 3 → stage 1: full — clear nano-title inline style so CSS display:none wins
 		 			$wrapper.removeClass('ocrext-wrapper-minimized ocrext-wrapper-nano');
 		 			$('.ocrext-nano-title').css('display', '');
+		 			stage = 'full';
 		 		} else if ($wrapper.hasClass('ocrext-wrapper-minimized')) {
 		 			// stage 2 → stage 3: nano (header + buttons only)
 		 			$wrapper.addClass('ocrext-wrapper-nano');
 		 			_updateNanoTitle();
+		 			stage = 'nano';
 		 		} else {
 		 			// stage 1 → stage 2: minimized
 		 			$wrapper.addClass('ocrext-wrapper-minimized');
+		 			stage = 'minimized';
 		 		}
+		 		// remember the chosen size - the next window opens the same way
+		 		setOptions({ windowStage: stage });
+		 		// nano drops the content padding, so the footer width changes
+		 		_fitFooterButtons();
 		 	})
 		 	.on('click', '.ocrext-settings-link', function (e) {
 		 		/*Settings  (gear icon) click handler*/
@@ -1938,19 +2224,17 @@ _initialize: function () {
 		 enable: function () {
 		 	var $body = $('body');
 			/* check again before enabling selection. If the page has decided to empty body and
-			 * rerender, the extension code will also be lost
+			 * rerender, the extension code will also be lost. Only OUR wrapper counts -
+			 * one left behind by a stale injection has no icons and no upgrades.
 			 */
-			 if (!$body.find('.ocrext-wrapper').length) {
-			 	$body.append(HTMLSTRCOPY);
+			 if (!$body.find('.ocrext-wrapper[data-copyfish-instance="' + INSTANCE_ID + '"]').length) {
+			 	this.initWidgets();
+			 	this.addIconToTranslateButton();
 			 }
 			 $body.addClass('ocrext-overlay ocrext-ch')
 			 .find('.ocrext-wrapper')
 			 .hide();
-			 if (OPTIONS.status.toLowerCase() === 'free plan') {
-			 	$('.ocrext-title span').text(appName);
-			 } else {
-			 	$('.ocrext-title span').text(appName + " " + OPTIONS.status);
-			 }
+			 $('.ocrext-title span').text(appName);
 			 OCRTranslator.reset();
 			// show mask
 			Mask.addToBody().show();
@@ -1984,6 +2268,8 @@ _initialize: function () {
 
 		// reset anything that requires resetting
 		reset: function () {
+			_stopOcrProgress(); // dialog closed mid-OCR: stop rewriting the result box
+			$('.ocrext-wrapper').removeClass('ocrext-processing');
 			$('.ocrext-header-status, .ocrext-status').text('').removeClass('ocrext-success ocrext-error ocrext-progress');
 			$('.ocrext-nano-title').html('');
 			$('.ocrext-result').text('N/A');
@@ -1997,18 +2283,28 @@ _initialize: function () {
 		},
 		// spinner logic
 		enableContent: function () {
+			$('.ocrext-wrapper').removeClass('ocrext-processing');
 			$('.ocrext-spinner').removeClass('is-active');
 			$('.ocrext-content').removeClass('ocrext-disabled');
 			$('.ocrext-btn-container .ocrext-btn:not(".ocrext-ocr-desktop-recapture")').removeClass('disabled').removeAttr('disabled');
 			$('.ocrext-cancel-ocr').hide();
+			// the dialog is certainly visible and at its final size here; the
+			// earlier fit checks can run while it is still hidden (image-OCR
+			// flow) and then skip, leaving labeled buttons that wrap
+			_fitFooterButtons();
 			return this;
 		},
 		// spinner logic
 		disableContent: function () {
+			$('.ocrext-wrapper').addClass('ocrext-processing'); // scan beam over the capture
 			$('.ocrext-spinner').addClass('is-active');
 			$('.ocrext-content').addClass('ocrext-disabled');
 			$('.ocrext-btn-container .ocrext-btn').addClass('disabled').attr('disabled', 'disabled');
 			$('.ocrext-cancel-ocr').show();
+			// re-measure with the dialog visible: the fit that ran while it was
+			// still hidden or mid-animation can leave labeled buttons that wrap
+			// (shifted footer during the first processing)
+			_fitFooterButtons();
 			return this;
 		},
 		checkDesktopCaptureModule: () => {

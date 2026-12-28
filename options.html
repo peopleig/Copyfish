@@ -6,297 +6,273 @@
   <link rel="stylesheet" href="styles/material.min.css" />
   <link href="styles/options.css" rel="stylesheet">
   <link href="styles/cs.css" rel="stylesheet">
-  <title>Options</title>
+  <title>Copyfish Settings</title>
 </head>
 
 <body>
-  <div class="container">
-    <h1>Copyfish Options</h1>
+  <div class="settings-page">
 
-    <div class="inner-wrapper">
-      <div class="status-text">Settings saved successfully. Changes will be visible after the next conversion.</div>
-    <div class="mdl-grid options-container">
-      <div class="mdl-cell mdl-cell--5-col label">
-        <label>OCR Engine</label>
-      </div>
-      <div class="mdl-cell mdl-cell--7-col OcrEngine">
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpace">
-          <input type="radio" id="OcrSpace" name="OCR" class="mdl-radio__button" value="OcrSpace">
-          <span class="mdl-radio__label">OCR Engine 1
-            (<a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=ocr1">fastest OCR</a>)
-          </span>
-        </label>
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpaceSecond">
-          <input type="radio" id="OcrSpaceSecond" name="OCR" class="mdl-radio__button" value="OcrSpaceSecond">
-          <span class="mdl-radio__label">OCR Engine 2
-            (Default: Fast & <a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=ocr2">very good OCR</a>)
-          </span>
-        </label>
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpaceThird">
-          <input type="radio" id="OcrSpaceThird" name="OCR" class="mdl-radio__button" value="OcrSpaceThird">
-          <span class="mdl-radio__label">OCR Engine 3
-		  (<a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=ocr3">Best OCR, most languages</a>, but slower and no overlay)
-		  </span>
-        </label>
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrLocal">
-          <input type="radio" id="OcrLocal" name="OCR" class="mdl-radio__button" value="OcrLocal">
-          <span class="mdl-radio__label">XModule Local OCR
-            (<a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=xmodule-ocr">Install Link</a>)
-          </span>
-        </label>
-      </div>
-    </div>
-
-            <div class="mdl-grid options-container input-language">
-              <div class="mdl-cell mdl-cell--5-col label">
-                <label>Input Language (OCR Language)</label>
-              </div>
-              <div class="mdl-cell mdl-cell--7-col">
-                <select id="input-lang" name="inputlang">
-                </select>
-              </div>
-            </div>
-
-
-  
-
-
-
-    <div class="mdl-grid options-container font-size-options">
-      <div class="mdl-cell mdl-cell--5-col label">
-        <label>Text Box Font Size</label>
-      </div>
-      <div class="mdl-cell mdl-cell--7-col">
-        <select id="ocr-fontsize" name="outputlang">
-          <option value="48px">48 px</option>
-          <option value="42px">42 px</option>
-          <option value="36px">36 px</option>
-          <option value="32px">32 px</option>
-          <option value="28px">28 px</option>
-          <option value="24px">24 px</option>
-          <option value="20px">20 px</option>
-          <option value="18px">18 px</option>
-          <option value="16px" selected>16 px</option>
-          <option value="14px">14 px</option>
-          <option value="12px">12 px</option>
-        </select>
-      </div>
-    </div>
-    <div class="mdl-grid options-container translate-options">
-      <div class="mdl-cell mdl-cell--5-col label">
-        <label title="Support popup dictionaries">Support popup dictionaries <br />
-          <a target="_blank" href="https://ocr.space/rd/copyfish?help=pdic" class="tip">Tip: How to use Copyfish with
-          translator extensions</a>
-        </label>
-      </div>
-      <div class="mdl-cell mdl-cell--7-col">
-        <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect popup-dicts" for="switch-popup-dicts">
-          <input type="checkbox" id="switch-popup-dicts" class="mdl-switch__input" checked />
-          <span class="mdl-switch__label"></span>
-        </label>
-      </div>
-    </div>
-
-    <div class="mdl-grid options-container translate-options">
-      <div class="mdl-cell mdl-cell--5-col label">
-        <label title="Use Table OCR">Use <a target="_blank" href="https://ocr.space/rd/copyfish?help=table">Table OCR</a></label>
-      </div>
-      <div class="mdl-cell mdl-cell--7-col">
-        <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect table-ocr" for="switch-table-ocr">
-          <input type="checkbox" id="switch-table-ocr" class="mdl-switch__input" />
-          <span class="mdl-switch__label"></span>
-        </label>
-      </div>
-    </div>
-
-    <div class="copy-auto-container">
-      <h2>Copy text to clipboard</h2>
-      <div class="mdl-grid options-container copy-auto-text">
-        <div class="mdl-cell mdl-cell--5-col label">
-          <label title="Copy automatically">Copy automatically <br />
-          </label>
+    <aside class="settings-nav">
+      <div class="settings-brand">
+        <img src="images/copyfish-32.png" alt="" />
+        <div class="settings-brand-text">
+          <div class="settings-brand-title">Copyfish</div>
+          <div class="settings-brand-sub">Settings</div>
         </div>
-        <div class="mdl-cell mdl-cell--7-col">
-          <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect copy-auto" for="switch-copy-auto">
-            <input type="checkbox" id="switch-copy-auto" class="mdl-switch__input" checked />
+      </div>
+      <div class="settings-nav-group">
+        <a href="#ocr" class="settings-nav-item" data-tab="ocr">OCR Engine</a>
+        <a href="#local-ocr" class="settings-nav-item" data-tab="local-ocr">Local OCR</a>
+        <a href="#clipboard" class="settings-nav-item" data-tab="clipboard">Clipboard</a>
+        <a href="#misc" class="settings-nav-item" data-tab="misc">Misc</a>
+      </div>
+      <div class="settings-nav-group">
+        <a href="https://go.ui.vision/copyfish?help=whatsnew7" target="_blank" class="settings-nav-link">New in Copyfish 7</a>
+        <a href="https://go.ui.vision/copyfish?help=github" target="_blank" class="settings-nav-link">Source code (GitHub)</a>
+      </div>
+    </aside>
+
+    <main class="settings-content">
+      <div class="status-text">Settings saved successfully. Changes will be visible after the next conversion.</div>
+
+      <!-- ================= OCR Engine ================= -->
+      <div class="settings-section" data-tab-pane="ocr">
+        <h1 class="settings-section-title">OCR Engine</h1>
+        <p class="settings-section-hint">Text recognition engines and languages</p>
+
+        <div class="row">
+          <span class="label-text"><b>Select OCR Engine:</b></span>
+          <div class="OcrEngine">
+            <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpaceSecond">
+              <input type="radio" id="OcrSpaceSecond" name="OCR" class="mdl-radio__button" value="OcrSpaceSecond">
+              <span class="mdl-radio__label">Ocr.Space Fast
+                (Default, Fast &amp; <a class="options-link" target="_blank" href="https://go.ui.vision/copyfish?help=ocr2">very good OCR</a>, Engine 2)
+              </span>
+            </label>
+            <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpaceThird">
+              <input type="radio" id="OcrSpaceThird" name="OCR" class="mdl-radio__button" value="OcrSpaceThird">
+              <span class="mdl-radio__label">Ocr.Space Best
+                (<a class="options-link" target="_blank" href="https://go.ui.vision/copyfish?help=ocr3">Best OCR, most languages</a>, but slower and no overlay, Engine 3)
+              </span>
+            </label>
+            <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrLocalFast">
+              <input type="radio" id="OcrLocalFast" name="OCR" class="mdl-radio__button" value="OcrLocalFast">
+              <span class="mdl-radio__label">Local Fast
+                (Built-in XModule2 engine, same on every OS &mdash; English &amp; other Latin alphabets, very fast)
+              </span>
+            </label>
+            <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrLocal">
+              <input type="radio" id="OcrLocal" name="OCR" class="mdl-radio__button" value="OcrLocal">
+              <span class="mdl-radio__label">Local System
+                (Uses the Windows / macOS OCR &mdash; more languages, incl. Chinese, Japanese, Korean)
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="row input-language">
+          <span class="label-text"><b>Input Language (OCR Language):</b></span>
+          <div class="control">
+            <select id="input-lang" name="inputlang">
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <span class="label-text"><b>Use <a target="_blank" href="https://go.ui.vision/copyfish?help=table">Table OCR</a>:</b></span>
+          <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect table-ocr" for="switch-table-ocr">
+            <input type="checkbox" id="switch-table-ocr" class="mdl-switch__input" />
             <span class="mdl-switch__label"></span>
           </label>
         </div>
-      </div>
 
-      </div>
-      <div class="file-access-status">
-        <h2>OCR Local Images and PDFs</h2>
+        <h2 class="settings-sub">OCR Local Images and PDFs</h2>
         <div class="file-access-main">
-          <p>With Copyfish you can also OCR local images and PDF. You only need to drag and drop them into your browser,
-            and then use Copyfish on it. For this to work, you need to allow Copyfish access to file URLs. You do this
-          in Chrome extension settings for Copyfish.</p>
+          <p class="settings-note">With Copyfish you can also OCR local images and PDF. You only need to drag and drop
+            them into your browser, and then use Copyfish on it. For this to work, you need to allow Copyfish access to
+            file URLs. You do this in Chrome extension settings for Copyfish.</p>
 
           <div class="file-access-status-error">
             <span>Currently access to file URLs is not enabled. <a target="_blank"
-              href="https://ocr.space/rd/copyfish?help=fileurl">Show me how to change this</a> </span>
-            </div>
+              href="https://go.ui.vision/copyfish?help=fileurl">Show me how to change this</a> </span>
+          </div>
 
-            <div class="file-access-status-done">
-              <span>Access to file URLs is enabled.</span>
-            </div>
+          <div class="file-access-status-done">
+            <span>Access to file URLs is enabled.</span>
           </div>
         </div>
+      </div>
 
-        <div class="xmodule-item" id="xmodule-item-local">
-          <div class="mdl-grid subtitle">
-            <h2>LOCAL OCR Processing</h2>
-          </div>
+      <!-- ================= Local OCR (XModule2) ================= -->
+      <div class="settings-section" data-tab-pane="local-ocr">
+        <h1 class="settings-section-title">Local OCR</h1>
+        <p class="settings-section-hint">The XModule2 helper app for Desktop OCR and the local OCR engines</p>
 
-          <div class="file-access-main">
-            <p>In order to  <a target="_blank"
-                href="https://ocr.space/rd/copyfish?help=xmodule-ocr">use local OCR</a> you need to install the latest XModules. Local OCR is currently available for Windows and Mac, but <span
-              style="color: red;">not</span> yet for Linux.</span>
-            </p>
-          </div>
-
-          
-
+        <div id="xmodule-item">
           <div class="xmodule-title">
-            <span><b>Status:</b> </span>
-
-            <button id="check-update-fileaccess-local" type="button" class="ant-btn ant-btn-primary"><span>Test it</span>
+            <span><b>XModule2 App Status:</b> </span>
+            <button id="check-update-xmodule" type="button" class="ant-btn ant-btn-primary"><span>Test it</span>
             </button>
-
+            <button id="show-test-screenshot" type="button" class="ant-btn" style="display: none;"><span>Show test screenshot</span>
+            </button>
           </div>
 
-          <div class="xmodule-status"><label>Status:&nbsp;</label>
-            <div class="status-box local_fileaccess_module-span"><span style="color: red;">Not Installed</span>
-              <a target="_blank" href="https://ocr.space/rd/copyfish?help=download">Download it</a>
-              &nbsp;
-              <span style="color: red;">Disabled</span>
+          <div class="xmodule-status">
+            <p class="xmodule-status-line"><b>Status:</b>&nbsp;<span class="xm2-install-state">checking&hellip;</span></p>
+            <p class="xmodule-active-line" style="display: none;"></p>
+          </div>
+
+          <!-- macOS only (shown by options.js): live Screen Recording permission
+               light, same style as the Ui.Vision settings page -->
+          <div class="xm2-mac-permissions" style="display: none;">
+            <h4 class="xm2-perm-heading">macOS permissions</h4>
+            <p class="xm2-perm-hint">The native app needs one system permission for the screenshot feature.
+              The light updates live &mdash; after granting, green shows within a few seconds.</p>
+            <div class="xm2-perm-card">
+              <div class="xm2-perm-card-head">
+                <span class="xm2-perm-dot"></span>
+                <b>Screen &amp; System Audio Recording</b>
+                <span class="xm2-perm-state">unknown</span>
+              </div>
+              <div class="xm2-perm-why">Required to capture the screen for Desktop OCR.
+                Without it, captures silently show only the wallpaper.</div>
+              <div class="xm2-perm-actions" style="display: none;">
+                <button id="xm2-perm-request" type="button" class="ant-btn ant-btn-primary"><span>Request access</span></button>
+                <button id="xm2-perm-open-pane" type="button" class="ant-btn"><span>Open System Settings</span></button>
+              </div>
             </div>
           </div>
 
-
-
-        </div>
-        <div class="xmodule-item" id="xmodule-item">
-          <div class="mdl-grid subtitle">
-            <h2>Desktop OCR</h2>
-          </div>
-
-          <div class="file-access-main">
-            <p>Copyfish can grab text from anything on your the desktop with the help
-              of a <b><span style="color: green;">free</span></b> additional local helper app. This app is called
-              "XModule" (X like in in eXtension) and is available for Windows, Mac and Linux. The helper app is <span
-              style="color: red;">not</span> required if you (only) want to use Copyfish with standard website content
-              (<a href="https://ocr.space/rd/copyfish?help=desktop" target="_blank">More Info</a>).
-            </br></br>
-            Note: When Copyfish fails to grab text from a website it will try to use Desktop OCR instead. And if Desktop
-            OCR
-            is not installed, it will open this settings page. But again, if you do not need Desktop OCR there is no
-            need to install the XModule app.
-
+          <p class="settings-note">The <b><span style="color: green;">free</span></b>
+            <a href="https://go.ui.vision/copyfish?help=download" target="_blank">Ui.Vision XModule2 Desktop
+            Automation Module (XModules Version 2)</a> helper app (Windows, Mac, Linux) was originally developed
+            for our Ui.Vision browser extension, but we also use it for Copyfish &mdash; so its download page and
+            installer show the Ui.Vision name, not Copyfish. That is the right app. Installing it is optional.
+            We recommend it, because it adds
+            <a href="https://go.ui.vision/copyfish?help=desktop-ocr" target="_blank">Desktop OCR</a> and
+            <a href="https://go.ui.vision/copyfish?help=local-ocr" target="_blank">Local OCR</a> features to
+            Copyfish.
           </p>
-        </div>
+          <p class="settings-note">
+            Note: When a website blocks text grabbing, Copyfish tries Desktop OCR instead &mdash; and opens this page
+            if the XModule2 app is missing. If you need neither Desktop OCR nor Local OCR, skip the install.
+          </p>
 
-        <div class="mdl-grid mdl-cell--10-col options-container translate-options">
-          <div class="mdl-cell label mdl-cell mdl-cell--6-col">
-            <label title="Use Table OCR"><strong>Always use Desktop OCR</strong></label>
-          </div>
-          <div class="mdl-cell mdl-cell--5-col">
+          <div class="row">
+            <span class="label-text"><b>Always use Desktop OCR:</b></span>
             <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect usedesktop-ocr" for="switch-usedesktop-ocr">
               <input type="checkbox" id="switch-usedesktop-ocr" class="mdl-switch__input" />
               <span class="mdl-switch__label"></span>
             </label>
           </div>
-        </div>
 
-        <div class="xmodule-title">
-          <span><b>File Access Status:</b> </span>
-
-          <button id="check-update-fileaccess" type="button" class="ant-btn ant-btn-primary"><span>Test it</span>
-          </button>
-
-        </div>
-
-        <div class="xmodule-status"><label>Status:&nbsp;</label>
-          <div class="status-box fileaccess_module-span"><span style="color: red;">Not Installed</span>
-            <a target="_blank" href="https://ocr.space/rd/copyfish?help=download">Download it</a>
-            &nbsp;
-            <span style="color: red;">Disabled</span>
-          </div>
-        </div>
-
-        <div class="xmodule-title">
-          <span><b>Desktop Screenshot Status:</b> </span>
-
-          <button id="check-update-xmodule" type="button" class="ant-btn ant-btn-primary"><span>Test it</span>
-          </button>
-
-        </div>
-
-        <div class="xmodule-status"><label>Status:&nbsp;</label>
-          <div class="status-box xmodule-span"><span style="color: red;">Not Installed</span>
-            <a target="_blank" href="https://ocr.space/rd/copyfish?help=download">Download it</a>
-            &nbsp;
-            <span style="color: red;">Disabled</span>
-            <a href="#">Enable</a>
-          </div>
-          <div id="xmodule-shutter">
-            Error: External Shutter program not found
-          </div>
-        </div>
-
-      </div>
-      <div class="mdl-grid subtitle">
-        <h2>Global Keyboard Shortcuts</h2>
-      </div>
-      <p style="text-align: center;">Click <a href="#" id="manage-shortcuts">here</a> to change the shortcuts.</p>
-
-     <div class="mdl-grid">
-        <div class="mdl-cell mdl-cell--12-col">
-        </div>
-      </div>
-	  
-      <div class="mdl-grid">
-        <div class="mdl-cell mdl-cell--12-col">
-          <div class="subscription">
-            <div class="text">🐟 Copyfish User Forum</div>
-            <div><center>
-                        <a target="_blank" href="https://ocr.space/rd/copyfish?help=forum">Meet developers and users in the OCR forum.</a>
-            &nbsp;
-		</center>
-          </div>
-        </div>
-      </div>
-	  
-      <div class="mdl-grid">
-        <div class="mdl-cell mdl-cell--12-col">
-          <div class="subscription">
-            <div class="text">👉 Need image/OCR-based browser automation?</div>
-            <div><center>
-                        <a target="_blank" href="https://ocr.space/rd/copyfish?help=getrpa">Get the Ui.Vision Extension for Chrome/Edge/Firefox.</br>It is Free, Open-Source & from the same developers as Copyfish!</a>
-            &nbsp;
-		</center>
-          </div>
-        </div>
-      </div>
-
-      <div class="mdl-grid options-container buttons">
-        <!--   <div class="mdl-cell mdl-cell--3-col label"></div>
-            <div class="mdl-cell mdl-cell--5-col button-cell">
-             <button class="mdl-button mdl-js-button mdl-button--raised mdl-js-ripple-effect mdl-button--accent btn btn-reset" title="Reset">Reset</button> -->
-             <!-- <button class="mdl-button mdl-js-button mdl-button--raised mdl-js-ripple-effect mdl-button--accent btn btn-save" title="Save">Save</button> -->
-             <!--</div>-->
-             <div class="mdl-cell mdl-cell--5-col label">
-          
+          <div class="row" id="capture-tool-row">
+            <span class="label-text"><b>Screenshot selector:</b></span>
+            <div class="capture-tool-options">
+              <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="capture-tool-os">
+                <input type="radio" id="capture-tool-os" name="capturetool" class="mdl-radio__button" value="os">
+                <span class="mdl-radio__label" id="capture-tool-os-label">Native screenshot selector</span>
+              </label>
+              <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="capture-tool-builtin">
+                <input type="radio" id="capture-tool-builtin" name="capturetool" class="mdl-radio__button" value="builtin">
+                <span class="mdl-radio__label">Built-in screenshot selector (opens full screen capture from which you can select the area to OCR)</span>
+              </label>
             </div>
           </div>
+
         </div>
       </div>
 
-      <script src="scripts/jquery.min.js"></script>
-      <script src="scripts/material.min.js"></script>
-      <script src="scripts/genlib.js"></script>
-      <script src="scripts/overlay.js"></script>
-      <script src="scripts/options.js"></script>
-    </body>
+      <!-- ================= Clipboard ================= -->
+      <div class="settings-section" data-tab-pane="clipboard">
+        <h1 class="settings-section-title">Clipboard</h1>
+        <p class="settings-section-hint">What happens with the recognized text</p>
 
-    </html>
+        <div class="row">
+          <span class="label-text"><b>Copy automatically:</b></span>
+          <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect copy-auto" for="switch-copy-auto">
+            <input type="checkbox" id="switch-copy-auto" class="mdl-switch__input" checked />
+            <span class="mdl-switch__label"></span>
+          </label>
+        </div>
+        <div class="row">
+          <span class="label-text"><b>Auto-hide window:</b></span>
+          <div class="control">
+            <select id="auto-hide-delay" name="autohidedelay">
+              <option value="never" selected>Never (keep window open)</option>
+              <option value="0">0 seconds (do not show window)</option>
+              <option value="1">After 1 second</option>
+              <option value="5">After 5 seconds</option>
+              <option value="10">After 10 seconds</option>
+            </select>
+            <a class="options-link" href="https://go.ui.vision/copyfish?help=clipboard" target="_blank" rel="noopener">(more info)</a>
+          </div>
+        </div>
+        <div class="clipboard-setup">
+          <h2 class="settings-sub">More reliable copying with XModule</h2>
+          <p id="clipboard-xmodule-status" class="clipboard-status" role="status" aria-live="polite">Checking for XModule…</p>
+          <p id="clipboard-xmodule-help" class="settings-note">The free XModule app copies text directly to your computer’s clipboard, so automatic copying can work even when the browser blocks it. We recommend you install the XModule.<br><a href="#local-ocr">Open XModule settings</a></p>
+        </div>
+      </div>
+
+      <!-- ================= Misc ================= -->
+      <div class="settings-section" data-tab-pane="misc">
+        <h1 class="settings-section-title">Misc</h1>
+        <p class="settings-section-hint">Display, keyboard shortcuts and more</p>
+
+        <h2 class="settings-sub">Display</h2>
+        <div class="row">
+          <span class="label-text"><b>Text Box Font Size:</b></span>
+          <div class="control">
+            <select id="ocr-fontsize" name="outputlang">
+              <option value="48px">48 px</option>
+              <option value="42px">42 px</option>
+              <option value="36px">36 px</option>
+              <option value="32px">32 px</option>
+              <option value="28px">28 px</option>
+              <option value="24px">24 px</option>
+              <option value="20px">20 px</option>
+              <option value="18px">18 px</option>
+              <option value="16px" selected>16 px</option>
+              <option value="14px">14 px</option>
+              <option value="12px">12 px</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label-text"><b>Support popup dictionaries:</b>
+            <a target="_blank" href="https://go.ui.vision/copyfish?help=pdic" class="tip">Tip: How to use Copyfish with translator extensions</a>
+          </span>
+          <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect popup-dicts" for="switch-popup-dicts">
+            <input type="checkbox" id="switch-popup-dicts" class="mdl-switch__input" checked />
+            <span class="mdl-switch__label"></span>
+          </label>
+        </div>
+
+        <h2 class="settings-sub">Global Keyboard Shortcuts</h2>
+        <p class="settings-note">Click <a href="#" id="manage-shortcuts">here</a> to change the shortcuts.</p>
+
+        <h2 class="settings-sub">More</h2>
+        <div class="subscription">
+          <div class="text">🐟 Copyfish User Forum</div>
+          <div><a target="_blank" href="https://go.ui.vision/copyfish?help=forum">Meet developers and users in the OCR forum.</a></div>
+        </div>
+        <div class="subscription">
+          <div class="text">👉 Need image/OCR-based browser automation?</div>
+          <div><a target="_blank" href="https://go.ui.vision/copyfish?help=getrpa">Get the Ui.Vision Extension for Chrome/Edge/Firefox.<br />It is Free, Open-Source &amp; from the same developers as Copyfish!</a></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="scripts/jquery.min.js"></script>
+  <script src="scripts/material.min.js"></script>
+  <script src="scripts/genlib.js"></script>
+  <script src="scripts/options-nav.js"></script>
+  <script src="scripts/overlay.js"></script>
+  <script src="scripts/options.js"></script>
+  <script src="scripts/clipboard-options.js"></script>
+</body>
+
+</html>

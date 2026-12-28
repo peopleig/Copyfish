@@ -5,6 +5,8 @@
         "visualCopyOCRFontSize": "16px",
         "visualCopySupportDicts": false,
         "copyAfterProcess": true,
+        "autoHideDelay": "never",
+        "desktopCaptureTool": "os",
         "visualCopyQuickSelectLangs": [],
         "visualCopyTextOverlay": true,
         "openGrabbingScreenHotkey": 49,
@@ -20,12 +22,12 @@
     "ocr_api_list": [
         {
             "id": "1",
-            "ocr_api_key": "Your-API-Key-Here",
+            "ocr_api_key": "copyfishonly_26",
             "ocr_api_url": "https://apipro1.ocr.space/parse/image"
         },
         {
             "id": "2",
-            "ocr_api_key": "Your-API-Key-Here",
+            "ocr_api_key": "copyfishonly_26",
             "ocr_api_url": "https://apipro2.ocr.space/parse/image"
         }
     ],

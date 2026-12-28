@@ -98,9 +98,39 @@
             padding-top: 12px;
         }
 
+        /* give each action its own color (id beats the mdl accent class) */
+        #downloadHelper,
+        #takeDesktopScreenshot {
+            background: #2e7d32; /* green: primary action */
+            color: #fff;
+        }
+
+        #downloadReadMore,
+        #openSettingsPage {
+            background: #1565c0; /* blue: secondary action */
+            color: #fff;
+        }
+
+        #cancelPopup {
+            background: #757575; /* grey: dismiss */
+            color: #fff;
+        }
+
         @media screen and (max-width: 720px) {
             .cp-dialog-popup-content {
                 width: 100%;
+            }
+        }
+
+        /* dark mode - follows the browser / OS color scheme */
+        @media (prefers-color-scheme: dark) {
+            body {
+                background: #1f242b;
+            }
+
+            .cp-dialog-popup-content {
+                background: #23272f;
+                color: #c2c9d4;
             }
         }
     </style>
@@ -122,10 +152,10 @@
                 extensions from running scripts. This
                 includes the Chrome web store, browser
                 settings pages, and other extensions.
-                But you <i>can</i> use <a href='javascript:void(0);' id='readMoreLink' 
+                But you <i>can</i> use <a href='javascript:void(0);' id='readMoreLink'
                 >Desktop Screenshot</a> instead.
-                This requires the installation of a helper app.
-                <span>
+                <span id="helperRequiredNote">This requires the installation of a helper app.</span>
+                <span id="helperActionButton">
                     <button id='downloadHelper'
                         class="cp-show-dialog-button ocrext-btn mdl-button mdl-js-button mdl-button--raised mdl-js-ripple-effect mdl-button--accent"
                         title="">

@@ -13,7 +13,7 @@ function _renderMarkdownPane(sourceVal) {
 	browser.storage.sync.get({ ocrEngine: '' }, function (opts) {
 		if (opts.ocrEngine !== 'OcrSpaceThird') {
 			$('#md-render-output').html(
-				'<p class="md-engine-notice">Image to Markdown is a feature of OCR Engine 3</p>'
+				'<p class="md-engine-notice">Image to Markdown is a feature of the Ocr.Space Best engine (Engine 3)</p>'
 			);
 			return;
 		}
@@ -138,6 +138,81 @@ let ScreenCap = {
 		.then(blob => ScreenCap.blobToDataURL(blob, withBase64Prefix));
 	},
 
+	// Ui.Vision-style area selection on a full-desktop capture: the shot
+	// fills the viewport (letterboxed), the user drags a rectangle, and only
+	// that region goes on to OCR. Resolves with the cropped base64 (no data:
+	// prefix, same shape as result.buffer); rejects on Esc.
+	selectAreaOnImage: (dataUrl) => new Promise((resolve, reject) => {
+		const img = new Image();
+		img.onerror = () => reject('bad capture image');
+		img.onload = () => {
+			const $overlay = $(
+				'<div class="cf-select-overlay">' +
+				'  <img class="cf-select-shot" alt="">' +
+				'  <div class="cf-select-rect" style="display:none;"></div>' +
+				'  <div class="cf-select-hint">Select the area to OCR &mdash; press Esc to cancel</div>' +
+				'</div>'
+			);
+			$overlay.find('.cf-select-shot').attr('src', dataUrl);
+			$('body').append($overlay);
+
+			// displayed geometry of the letterboxed shot (recomputed per
+			// mousedown - cheap, and correct after a window resize)
+			const shotRect = () => {
+				const vw = $overlay.width(), vh = $overlay.height();
+				const scale = Math.min(vw / img.naturalWidth, vh / img.naturalHeight);
+				const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+				return { x: (vw - w) / 2, y: (vh - h) / 2, w: w, h: h, scale: scale };
+			};
+
+			let start = null;
+			const done = (ok, value) => {
+				$(document).off('keydown.cfselect');
+				$overlay.remove();
+				ok ? resolve(value) : reject('cancelled');
+			};
+
+			$(document).on('keydown.cfselect', e => {
+				if (e.key === 'Escape') done(false);
+			});
+			$overlay.on('mousedown', e => {
+				e.preventDefault();
+				start = { x: e.clientX, y: e.clientY, rect: shotRect() };
+			});
+			$overlay.on('mousemove', e => {
+				if (!start) return;
+				$overlay.find('.cf-select-rect').css({
+					display: 'block',
+					left: Math.min(start.x, e.clientX),
+					top: Math.min(start.y, e.clientY),
+					width: Math.abs(e.clientX - start.x),
+					height: Math.abs(e.clientY - start.y)
+				});
+			});
+			$overlay.on('mouseup', e => {
+				if (!start) return;
+				const r = start.rect;
+				// selection in image pixels, clamped to the shot
+				const toImg = (cx, cy) => ({
+					x: Math.max(0, Math.min(img.naturalWidth, (cx - r.x) / r.scale)),
+					y: Math.max(0, Math.min(img.naturalHeight, (cy - r.y) / r.scale))
+				});
+				const a = toImg(start.x, start.y), b = toImg(e.clientX, e.clientY);
+				start = null;
+				$overlay.find('.cf-select-rect').hide();
+				const sx = Math.min(a.x, b.x), sy = Math.min(a.y, b.y);
+				const sw = Math.abs(b.x - a.x), sh = Math.abs(b.y - a.y);
+				if (sw < 5 || sh < 5) return; // a click, not a selection - keep waiting
+				const canvas = document.createElement('canvas');
+				canvas.width = Math.round(sw);
+				canvas.height = Math.round(sh);
+				canvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+				done(true, canvas.toDataURL('image/png').split(',')[ 1 ]);
+			});
+		};
+		img.src = dataUrl;
+	}),
+
 	init: function () {
 		this.title = browser.i18n.getMessage('appName') + ' - ' + browser.i18n.getMessage('screenCapture');
 		$('title,.title').text(this.title);
@@ -180,24 +255,42 @@ let ScreenCap = {
 			return imageLoadDfd;
 		}
 		function copyToClipboard(request, sendResponse) {
-			let copyDivElm = document.createElement('div');
-			copyDivElm.contentEditable = true;
-			copyDivElm.style.opacity = 0;
-			copyDivElm.style = "white-space:pre-wrap;"
-			document.body.appendChild(copyDivElm);
-			copyDivElm.textContent = request && request.data || '';
-			copyDivElm.unselectable = 'off';
-			copyDivElm.focus();
-			document.execCommand('SelectAll');
-			document.execCommand('Copy', false, null);
-			document.body.removeChild(copyDivElm);
-			request.onComplete && request.onComplete();
+			browser.runtime.sendMessage({ evt: 'copy', text: request.data || '' })
+				.then(sendResponse, () => sendResponse({ success: false }));
 		}
 
 		browser.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 			//console.log(request.evt, 8789)
 			if (request.evt === 'desktopcaptureData') {
 				console.log(request)
+
+				// Full-desktop capture (built-in selector / Linux): show the
+				// Ui.Vision-style drag-select overlay first, then OCR only
+				// the selected area. Esc closes the tab, like cancelling the
+				// OS selectors does.
+				if (request.selectArea && request.result && request.result.buffer) {
+					const req = request;
+					ScreenCap.selectAreaOnImage('data:image/png;base64,' + req.result.buffer)
+					.then(croppedBuffer => {
+						req.result.buffer = croppedBuffer;
+						req.selectArea = false;
+						handleDesktopCaptureData(req);
+					}, () => window.close());
+					return;
+				}
+				handleDesktopCaptureData(request);
+			} else if (request.evt === 'copyToClipboard') {
+				copyToClipboard(request, sendResponse);
+				return true;
+			}
+				// Only the clipboard branch answers asynchronously. Holding
+				// the channel open for the other messages makes the
+				// SENDER's promise reject later on Firefox ("Promised
+				// response from onMessage listener went out of scope") —
+				// which the background used to misread as a host failure.
+			});
+
+			function handleDesktopCaptureData(request) {
 
 				if (request.ocrEngine == "OcrLocal") {
 
@@ -248,14 +341,9 @@ let ScreenCap = {
 						translatedTextIfAny	: request.translatedTextIfAny || '',
 						currentZoomLevel	: request.currentZoomLevel || 0,
 					})
-				}	
+				}
 			}
-		} else if (request.evt === 'copyToClipboard') {
-			copyToClipboard(request, sendResponse);
 		}
-			// ACK back
-			return true;
-		});
 	}
 };
 $(function(){

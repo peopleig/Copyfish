@@ -1,388 +1,674 @@
-/*right*/
+/* Copyfish settings page — same shell as the Ui.Vision settings:
+   sticky left nav + one white card section at a time on a grey page.
 
-.ocrext-preserve-whitespace {
-	white-space: pre;
-}
+   Type scale — exactly four sizes, nothing in between:
+     20px  section title (.settings-section-title)
+     16px  sub-headings (.settings-sub, .settings-brand-title, .subscription .text)
+     14px  body & every control (base; MDL labels and buttons are pulled down to it)
+     12px  meta (.settings-brand-sub, .tip, .xmodule-preview-note, .xmodule-connect-error) */
 
 body {
-	font-size: 16px;
-	color: #757575;
-	padding: 0;
 	margin: 0;
-}
-
-.container {
-	width: 960px;
-	margin: 0 auto;
-	padding: 10px 20px 20px 20px;
-	box-sizing: border-box;
-}
-
-.container h1 {
-	text-align: center;
-	margin: 10px 0 10px 0;
-	padding-bottom: 20px;
-	border-bottom: 4px solid #2196f3;
-}
-
-.container .inner-wrapper {
-	margin: 25px 0 0 0;
-}
-
-.container .inner-wrapper .status-text {
-	color: #2196f3;
-	width: 100%;
-	text-align: center;
-	transition: opacity 0.6s;
-	opacity: 0;
-	padding-left: 45px;
-	margin-top: 0;
-	font-size: 18px;
-}
-
-.container .inner-wrapper .status-text.visible {
-	opacity: 1;
-}
-
-.container .inner-wrapper .subtitle h2 {
-	margin: 0 auto;
-	color: #000000;
-}
-
-.container .inner-wrapper .options-container {
-	margin-top: 5px;
-}
-
-.container .inner-wrapper .options-container:nth-child(1) {
-	margin-top: 0px;
-}
-
-.container .inner-wrapper .label {
-	padding: 8px 20px 0 0;
-	text-align: right;
-}
-
-.container .inner-wrapper .label label a.tip {
+	padding: 0;
+	font-family: 'Roboto', Helvetica, Arial, sans-serif;
 	font-size: 14px;
-	color: #2196f3;
-	display: inline-block;
-	width: 170px;
+	color: #3d4757;
 }
 
-.container .inner-wrapper select {
-	width: 400px;
-	padding: 8px 4px;
+/* MDL ships 16px radio/checkbox/switch labels — pull them down to body size */
+.settings-page .mdl-radio,
+.settings-page .mdl-radio__label,
+.settings-page .mdl-checkbox__label,
+.settings-page .mdl-switch__label,
+.settings-page .mdl-button {
+	font-size: 14px;
+}
+
+.settings-page {
+	display: flex;
+	min-height: 100vh;
+	background: #f4f6f9;
+}
+
+/* ---------------------------------------------------------------------------
+   left nav
+--------------------------------------------------------------------------- */
+
+.settings-nav {
+	position: sticky;
+	top: 0;
+	align-self: flex-start;
+	flex: 0 0 168px;
+	height: 100vh;
+	overflow-y: auto;
+	padding: 14px 8px;
+	box-sizing: border-box;
+	background: #fff;
+	border-right: 1px solid #e3e8ef;
+}
+
+.settings-brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 8px 14px;
+}
+
+.settings-brand img {
+	width: 26px;
+	height: 26px;
+}
+
+.settings-brand-title {
 	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.2;
 }
 
-.container .inner-wrapper select.hotkeySelector {
-	display: inline-block;
-	width: 80px;
-	font-size: 16px;
+.settings-brand-sub {
+	font-size: 12px;
+	color: #7a8699;
 }
 
-.container .inner-wrapper label.auto-process,
-.container .inner-wrapper label.popup-dicts {
-	margin-top: 8px;
-}
-
-.container .inner-wrapper .subscription {
-	max-width: 500px;
-	border: 2px #F5CE62 solid;
-	margin: 0 auto;
-	padding: 15px 20px;
-}
-
-.container .inner-wrapper .subscription .text {
-	font-size: 20px;
-	color: #7B77F7;
-	text-align: center;
-	margin: 10px auto;
-}
-
-.container .inner-wrapper .subscription label {
-	display: block;
-	color: #000000;
+.settings-nav-group {
 	margin-bottom: 10px;
 }
 
-.container .inner-wrapper .subscription input[type='email'] {
+.settings-nav-item {
 	display: block;
-	width: 100%;
-	margin-bottom: 20px;
+	padding: 6px 8px;
+	margin-bottom: 1px;
+	border-radius: 6px;
+	color: #3d4757;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background 0.15s;
 }
 
-.container .inner-wrapper .subscription input[type='submit'] {
-	font-size: 13px;
-	border: none;
-	-moz-border-radius: 3px;
-	border-radius: 3px;
-	letter-spacing: .03em;
-	color: #fff;
-	background-color: #aaa;
-	box-sizing: border-box;
-	height: 32px;
-	line-height: 32px;
-	padding: 0 18px;
+.settings-nav-item:hover {
+	background: #eef2f7;
+	color: #1a6ce0;
+}
+
+.settings-nav-item.active {
+	background: #e7f0fd;
+	color: #1a6ce0;
+	font-weight: 600;
+}
+
+/* external links in the sidebar (e.g. "What's new") - look like links, not tabs */
+.settings-nav-link {
 	display: block;
-	margin: 0;
-	transition: all 0.23s ease-in-out 0s;
+	padding: 6px 8px;
+	color: #1a6ce0;
+	text-decoration: underline;
+	text-underline-offset: 2px;
 }
 
-.container .inner-wrapper .subscription input[type='submit']:hover {
-	background-color: #777;
-	cursor: pointer;
+.settings-nav-link:hover {
+	color: #0f4fae;
 }
 
-.container .inner-wrapper .btn {
-	padding: 0 20px;
-}
-
-.container .inner-wrapper .btn:nth-child(2) {
-	margin-left: 15px;
-}
-
-.container .inner-wrapper .extension-link {
-	color: #2196f3;
-	font-size: 16px;
-}
-
-.container .inner-wrapper .buttons .button-cell {
+/* "!" on the Local OCR tab while the XModule2 app is missing */
+.nav-warn-badge {
+	display: inline-block;
+	margin-left: 6px;
+	width: 16px;
+	height: 16px;
+	line-height: 16px;
 	text-align: center;
+	border-radius: 50%;
+	background: #faad14;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 700;
 }
-@media screen and (max-width: 959px) {
 
-	.container {
-		width: 100%;
-		margin: 0 auto;
-	}
-	.container .inner-wrapper .label {
-		text-align: left;
-	}
-	.container .inner-wrapper select {
-		width: 90%;
-	}
-	.EnginesType{
-		width: 95% !important;
-		text-align: left !important;
-		margin: 0 0 15px 10px !important;
-	}
+/* ---------------------------------------------------------------------------
+   content column
+--------------------------------------------------------------------------- */
+
+.settings-content {
+	flex: 1;
+	min-width: 0;
+	padding: 14px 16px 40px;
 }
-.OcrEngine, .copy_options {
+
+.settings-section {
+	background: #fff;
+	border: 1px solid #e3e8ef;
+	border-radius: 10px;
+	padding: 18px 20px 24px;
+	box-shadow: 0 1px 3px rgba(16, 30, 54, 0.06);
+}
+
+.settings-section-title {
+	margin: 0 0 3px;
+	font-size: 20px;
+	font-weight: 600;
+	color: #1f2733;
+}
+
+.settings-section-hint {
+	margin: 0 0 18px;
+	color: #7a8699;
+}
+
+.settings-sub {
+	margin: 22px 0 10px;
+	font-size: 16px;
+	font-weight: 600;
+	color: #1f2733;
+}
+
+.settings-sub:first-of-type {
+	margin-top: 0;
+}
+
+.settings-note {
+	margin: 0 0 10px;
+	line-height: 1.55;
+}
+
+.clipboard-setup {
+	margin: 18px 0;
+	padding: 16px;
+	border: 1px solid #dce2eb;
+	border-radius: 8px;
+}
+
+.clipboard-status {
+	margin: 0 0 8px;
+	font-weight: 600;
+}
+
+.clipboard-status.is-complete {
+	color: #18723b;
+}
+
+.clipboard-setup [hidden] {
+	display: none !important;
+}
+
+/* saved-toast */
+.status-text {
+	color: #1a6ce0;
+	text-align: center;
+	transition: opacity 0.6s;
+	opacity: 0;
+	margin: 0 0 8px;
+	min-height: 18px;
+}
+
+.status-text.visible {
+	opacity: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   rows (label + control)
+--------------------------------------------------------------------------- */
+
+.row {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-bottom: 14px;
+}
+
+.row .label-text {
+	min-width: 220px;
+	padding-top: 4px;
+}
+
+.row .mdl-switch {
+	width: auto;
+	padding-top: 4px;
+}
+
+.settings-section select {
+	min-width: 280px;
+	padding: 6px 4px;
+	font-size: 14px;
+	border: 1px solid #d9dde3;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.OcrEngine,
+.capture-tool-options {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 	padding: 4px 0;
 }
 
-/* Ensure MDL radio upgraded elements have room for the circle */
-.OcrEngine .mdl-radio.is-upgraded {
+.OcrEngine .mdl-radio.is-upgraded,
+.capture-tool-options .mdl-radio.is-upgraded {
 	padding-left: 24px;
 }
 
-.upgrade_status{
-  transition-duration: 0.4s;
-	margin-left: 20px;
-	box-shadow: none;
-	outline: none;
-	color: #555;
-	cursor: pointer;
-	-webkit-border-radius: 10px;
-	-moz-border-radius: 10px;
-	border-radius: 10px;
-	height: 35px;
-	width: 150px;
-	font-size: 15px;
-}
-.upgrade_status:hover{
-	color:white;
-	background-color:#777;
+a,
+.options-link,
+.xmodule-title a,
+.xmodule-status a {
+	color: #1a6ce0;
+	text-decoration: none;
 }
 
-.show_status{
-	font-weight: 600;
-	color: #527700;
-}
-.ProPlans{
-display: flex;
-flex-direction: column;
-justify-content: center;
-align-items: center;
-}
-.file-access-status{
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-
+a:hover {
+	text-decoration: underline;
 }
 
-.file-access-status h2{
-	color: #000;
-}
-.file-access-main{
-		width: 60%;
-}
-.file-access-main div{
-		display: none;
+.tip {
+	display: block;
+	font-size: 12px;
+	color: #8a94a6;
+	margin-top: 2px;
 }
 
-/* file-access-error styles */
-.file-access-main .file-access-status-error{
-	color: red;
-	margin-bottom: 10px;
-}
-.file-access-main .file-access-status-error a{
-	color: #0000EE;
+/* autodetect placeholder shown instead of the language list */
+.second-engine-text {
+	display: block;
+	color: #9aa3b0;
+	margin-top: 4px;
 }
 
-/* file-access-done styles */
-.file-access-main .file-access-status-done{
-	color: green;
-	margin-bottom: 10px;
-}
-.ProPlans_text, .shortcut-options-info{
-	color: #5f5c5c;
-	width: 55%;
-	margin-bottom: 15px;
-	margin-top: 14px;
-}
-.shortcut-options-info {
-	font-size: 13px;
-	width: 80%;
-	display: flex;
-	align-items: center;
-	justify-content: center;
+.input-language.disabled-background select {
+	background: #f0f2f5;
+	color: #9aa3b0;
 }
 
-.shortcut-options-info a{
-	color: gray;
-}
-.shortcut-options{
-	align-items: center;
-	justify-content: center;
+.disabled-background {
+	background: transparent;
 }
 
-.margin-top{
-	margin-top: 12px;
-}
+/* ---------------------------------------------------------------------------
+   XModule2 status (Local OCR tab)
+--------------------------------------------------------------------------- */
 
-.copy-auto-container{
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center
-}
-.copy-auto-container h2{
-	color: #000;
-}
-.copy-auto-text{
-	width: 100%;
-}
-
-
-.ProPlans h2{
-	color: black;
-}
-.keyChecker{
-	margin-bottom: 10px;
-}
-.keyChecker button{
-	font-size: 13px;
-	margin-left: 5px;
-
-	-moz-border-radius: 3px;
-	border-radius: 3px;
-	line-height: 24px ;
-	height: 25px;
-	width: 100px;
-}
-.keyChecker button:hover{
-	color:white;
-	background-color:#777;
-}
-
-#status_msg{
-	color: red;
-}
-#status_msg_success{
-	color: #2d7f17;
-}
-
-.currentStatus{
-	margin-bottom: 15px;
-}
-
-.xmodule-item{
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	flex-direction: column;
-	margin: 40px 0;
-}
-
-.xmodule-status{
-	margin: 10px 0;
-	width: 68%;
-	display: flex;
-	justify-content: flex-start;
-	align-items: center;
-	flex-wrap: wrap;
-}
-
-#xmodule-shutter {
-	width: 100%;
-	display: none;
-	color: red;
-}
-
+/* status block sits at the top of the Local OCR tab, above the intro text */
 .xmodule-title {
-	width: 68%;
 	display: flex;
-	justify-content: space-between;
 	align-items: center;
-}
-
-#check-update-xmodule, #check-update-fileaccess{
-	position: relative;
-	bottom: -15px;
+	gap: 16px;
+	margin: 0 0 10px;
 }
 
 .xmodule-title b {
-	color: #595959;
+	color: #1f2733;
 }
 
-.xmodule-title a,.xmodule-status a {
-	color: #2b9beb;
-	text-decoration: none;
-}
-
-.disabled-background{
-	background: #dddddd;
-}
-.xmodule-item button{
-	width: 80px;
-	height: 35px;
+#xmodule-item button,
+.ant-btn {
+	height: 30px;
+	padding: 0 18px;
 	border: none;
-	text-decoration: none;
-	border-radius: 8px;
+	border-radius: 6px;
 	color: #fff;
-	background-color: #108ee9;
+	background-color: #1a6ce0;
 	cursor: pointer;
+	font-size: 14px;
+	font-weight: 500;
+	box-shadow: 0 1px 2px rgba(16, 30, 54, 0.15);
+	transition: background 0.15s;
+}
 
+#xmodule-item button:hover,
+.ant-btn:hover {
+	background-color: #3b82e6;
 }
-.xmodule-item button:hover {
-	opacity: 0.7;
+
+/* secondary button: reveal the test capture on demand */
+#xmodule-item button#show-test-screenshot {
+	background: #fff;
+	color: #1a6ce0;
+	border: 1px solid #d9dde3;
+	box-shadow: none;
 }
-.xmodule-title {
-	margin-top: 20px;
+
+#xmodule-item button#show-test-screenshot:hover {
+	background: #eef2f7;
 }
-.options-link{
-	color: #2b9beb;
-	text-decoration: none;
+
+/* macOS Screen Recording permission card, same look as the Ui.Vision
+   settings page (light dot + Granted/Denied + request buttons) */
+.xm2-perm-heading {
+	margin: 16px 0 4px;
+	font-size: 15px;
+	color: #1f2733;
 }
-.container {
-	font-family: 'Roboto', Helvetica, Arial, serif;
-	font-variant: normal;
+
+.xm2-perm-hint {
+	margin: 0 0 4px;
+	color: #5a6572;
 }
-.disabled-trans-block{background-color:#eeebeb;}
+
+.xm2-perm-card {
+	padding: 10px 14px;
+	border-radius: 6px;
+	border: 1px solid #e8e8e8;
+	margin: 8px 0 12px;
+	background: #fafafa;
+	max-width: 640px;
+}
+
+.xm2-perm-card-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.xm2-perm-card-head b {
+	color: #1f2733;
+}
+
+.xm2-perm-dot {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: #d9d9d9;
+	flex: none;
+}
+
+.xm2-perm-why {
+	margin: 6px 0;
+	color: #666;
+}
+
+.xm2-perm-actions {
+	display: flex;
+	gap: 8px;
+}
+
+/* secondary button, same treatment as #show-test-screenshot */
+#xmodule-item button#xm2-perm-open-pane {
+	background: #fff;
+	color: #1a6ce0;
+	border: 1px solid #d9dde3;
+	box-shadow: none;
+}
+
+#xmodule-item button#xm2-perm-open-pane:hover {
+	background: #eef2f7;
+}
+
+.xm2-perm-note {
+	margin-top: 8px;
+	color: #d46b08;
+	font-size: 12px;
+}
+
+/* screenshot-test preview, like the Ui.Vision settings capture preview */
+.xmodule-preview-wrap {
+	margin: 12px 0 16px;
+}
+
+.xmodule-preview-note {
+	color: #7a8699;
+	font-size: 12px;
+	margin-bottom: 6px;
+}
+
+.xmodule-preview {
+	display: block;
+	max-width: 480px;
+	width: 100%;
+	border: 1px solid #e3e8ef;
+	border-radius: 6px;
+	cursor: zoom-in;
+}
+
+.xmodule-preview.expanded {
+	max-width: 100%;
+	cursor: zoom-out;
+}
+
+.xmodule-status {
+	background: #fafafa;
+	border: 1px solid #e8e8e8;
+	border-radius: 6px;
+	padding: 8px 12px;
+	margin-bottom: 16px;
+}
+
+.xmodule-status-line,
+.xmodule-active-line {
+	margin: 4px 0;
+}
+
+/* local OCR engines greyed out until the XModule2 app is available
+   (and Local System on Linux, where it equals Local Fast) */
+.OcrEngine label.engine-unavailable {
+	opacity: .45;
+	pointer-events: none;
+}
+
+.local-engines-note {
+	color: #888;
+	margin: 4px 0 0 2px;
+}
+
+/* the "needs the XModule2 app" note must catch the eye - amber callout */
+.local-engines-note.warn {
+	background: #fffbe6;
+	border: 1px solid #ffe58f;
+	border-radius: 6px;
+	padding: 8px 12px;
+	color: #614700;
+	margin-top: 8px;
+}
+
+.local-engines-note.warn a {
+	color: #1a6ce0;
+	font-weight: 600;
+}
+
+.xmodule-connect-error {
+	margin: -8px 0 16px;
+	color: #cf1322;
+	font-size: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+   file access status (OCR tab)
+--------------------------------------------------------------------------- */
+
+.file-access-main div {
+	display: none;
+}
+
+.file-access-main .file-access-status-error {
+	color: #cf1322;
+	margin-bottom: 10px;
+}
+
+.file-access-main .file-access-status-done {
+	color: #389e0d;
+	margin-bottom: 10px;
+}
+
+/* ---------------------------------------------------------------------------
+   promo boxes (Misc tab)
+--------------------------------------------------------------------------- */
+
+.subscription {
+	max-width: 460px;
+	border: 1px solid #e3e8ef;
+	border-radius: 10px;
+	background: #fafbfc;
+	margin: 0 0 12px;
+	padding: 12px 16px;
+}
+
+.subscription .text {
+	font-size: 16px;
+	font-weight: 600;
+	color: #1f2733;
+	margin-bottom: 6px;
+}
+
+/* ---------------------------------------------------------------------------
+   leftovers referenced from options.js
+--------------------------------------------------------------------------- */
+
+.show_status {
+	font-weight: 600;
+	color: #527700;
+}
+
+.disabled-trans-block {
+	background-color: #eeebeb;
+}
+
+@media screen and (max-width: 700px) {
+	.settings-nav {
+		flex-basis: 120px;
+	}
+
+	.row .label-text {
+		min-width: 100%;
+	}
+}
+
+/* ---------------------------------------------------------------------------
+   dark mode - follows the browser / OS color scheme automatically
+   (palette matches the Ui.Vision settings dark theme)
+--------------------------------------------------------------------------- */
+
+@media (prefers-color-scheme: dark) {
+	.clipboard-setup { border-color: #444c58; }
+	.clipboard-status.is-complete { color: #7bdba1; }
+	body {
+		color: #e3e6eb;
+	}
+
+	.settings-page {
+		background: #1f242b;
+	}
+
+	.settings-nav {
+		background: #23272f;
+		border-right-color: #353b46;
+	}
+
+	.settings-brand-title {
+		color: #f6f6f9;
+	}
+
+	.settings-brand-sub {
+		color: #8a94a6;
+	}
+
+	.settings-nav-item {
+		color: #c2c9d4;
+	}
+
+	.settings-nav-item:hover {
+		background: #2b323c;
+		color: #7ea3e1;
+	}
+
+	.settings-nav-item.active {
+		background: #2b3a51;
+		color: #7ea3e1;
+	}
+
+	.settings-nav-link {
+		color: #7ea3e1;
+	}
+
+	.settings-nav-link:hover {
+		color: #a9c4ee;
+	}
+
+	.settings-section {
+		background: #23272f;
+		border-color: #353b46;
+		box-shadow: none;
+	}
+
+	.settings-section-title,
+	.settings-sub {
+		color: #f6f6f9;
+	}
+
+	.settings-section-hint,
+	.settings-note,
+	.xmodule-preview-note {
+		color: #9aa5b4;
+	}
+
+	.settings-section select {
+		background: #1f242b;
+		color: #e3e6eb;
+		border-color: #444c58;
+	}
+
+	.input-language.disabled-background select {
+		background: #2b323c;
+		color: #7a8699;
+	}
+
+	a,
+	.options-link,
+	.xmodule-title a,
+	.xmodule-status a {
+		color: #7ea3e1;
+	}
+
+	.xmodule-title b {
+		color: #e3e6eb;
+	}
+
+	.xmodule-status {
+		background: #1f242b;
+		border-color: #353b46;
+	}
+
+	.local-engines-note {
+		color: #9aa3af;
+	}
+
+	.local-engines-note.warn {
+		background: #3a3116;
+		border-color: #6b5a1f;
+		color: #e6d38a;
+	}
+
+	.local-engines-note.warn a {
+		color: #7ea3e1;
+	}
+
+	.xmodule-preview {
+		border-color: #353b46;
+	}
+
+	#xmodule-item button#show-test-screenshot {
+		background: #23272f;
+		color: #7ea3e1;
+		border-color: #444c58;
+	}
+
+	#xmodule-item button#show-test-screenshot:hover {
+		background: #2b323c;
+	}
+
+	.subscription {
+		background: #1f242b;
+		border-color: #353b46;
+	}
+
+	.subscription .text {
+		color: #f6f6f9;
+	}
+
+	.second-engine-text {
+		color: #7a8699;
+	}
+
+	.status-text {
+		color: #7ea3e1;
+	}
+}

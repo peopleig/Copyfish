@@ -7,6 +7,19 @@ window.browser = (function () {
 //let isFirefox = typeof InstallTrigger !== 'undefined';
 (function () {
 	'use strict';
+	/* A fresh injection announces itself; a previous instance (extension
+	 * reloaded/updated while the page stayed open) unbinds its handlers and
+	 * removes its DOM in response (see cs.js) so clicks never run twice. */
+	document.dispatchEvent(new CustomEvent('copyfish-instance-started'));
+	document.addEventListener('copyfish-instance-started', function onHandOver() {
+		document.removeEventListener('copyfish-instance-started', onHandOver);
+		$('#cfish-popup-message-dialog').remove();
+		$('body').removeAttr('data-ocrext-dialog');
+	});
+	// instances that predate the handover event never answer it - clear their
+	// leftover message dialog so htmlDialog re-initializes with live handlers
+	$('#cfish-popup-message-dialog').remove();
+	$('body').removeAttr('data-ocrext-dialog');
 	const htmlDialog = function () {
 		const allMethod = {
 			init: function () {
@@ -36,7 +49,7 @@ window.browser = (function () {
 				$('#cfish-popup-message-dialog').fadeOut(300);
 				let isfounfLocalocr = $("#OcrLocal").attr('LocalOcrFound');
 				if ($("#OcrLocal").prop('checked') && isfounfLocalocr == 'NO') {
-					$('#OcrSpace').click()
+					$('#OcrSpaceSecond').click()
 				}
 			},
 			hardClose:function(){
@@ -169,6 +182,11 @@ window.browser = (function () {
 			reset: function () {
 				_overlay = null;
 				$overlay.find('.ocrext-text-overlay-word-wrapper span').remove();
+				// drop the previous capture's inline size - a smaller next
+				// capture must not inherit the old, larger overlay box
+				$.each([ $overlay, $overlay.find('.ocrext-text-overlay-word-wrapper') ], function () {
+					this.css({ width: '', height: '' });
+				});
 				return this;
 			},
 
