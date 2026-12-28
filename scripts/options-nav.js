@@ -1,10 +1,11 @@
+/* Personal fork: Quick Translate tab, 2026-12-28; GPL-2.0. */
 // Settings page shell: sticky left nav + one section at a time, driven by
 // the location hash (#ocr, #local-ocr, #clipboard, #misc) — same pattern as the
 // Ui.Vision settings page, so sections are deep-linkable.
 (function () {
 	'use strict';
-	var TABS = [ 'ocr', 'local-ocr', 'clipboard', 'misc' ];
-	var DEFAULT_TAB = 'ocr';
+	var TABS = [ 'quick', 'ocr', 'local-ocr', 'clipboard', 'misc' ];
+	var DEFAULT_TAB = 'quick';
 
 	function currentFromHash() {
 		var key = (window.location.hash || '').replace(/^#/, '');

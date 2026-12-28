@@ -1,3 +1,4 @@
+<!-- Personal fork: Quick Translate settings, 2026-12-28; GPL-2.0. -->
 <!doctype html>
 <html lang="en">
 
@@ -21,6 +22,7 @@
         </div>
       </div>
       <div class="settings-nav-group">
+        <a href="#quick" class="settings-nav-item" data-tab="quick">Quick Translate</a>
         <a href="#ocr" class="settings-nav-item" data-tab="ocr">OCR Engine</a>
         <a href="#local-ocr" class="settings-nav-item" data-tab="local-ocr">Local OCR</a>
         <a href="#clipboard" class="settings-nav-item" data-tab="clipboard">Clipboard</a>
@@ -35,6 +37,21 @@
     <main class="settings-content">
       <div class="status-text">Settings saved successfully. Changes will be visible after the next conversion.</div>
 
+      <div class="settings-section" data-tab-pane="quick">
+        <h1 class="settings-section-title">Quick Translate</h1>
+        <p class="settings-section-hint">One rectangle → read the translation.</p>
+        <p><label><input id="quick-enabled" type="checkbox"> Translate automatically in one reusable popup</label></p>
+        <p>Quick Translate uses <b>Engine 3</b> with automatic language detection.
+          Turn it off to use the original Copyfish interface and engine choices.</p>
+        <p><label for="quick-target">Translate each new capture to </label>
+          <select id="quick-target"><option value="en">English</option><option value="hi">हिन्दी</option></select></p>
+        <p><button id="quick-reset" type="button">Reset popup size and position</button>
+          <span id="quick-reset-status" role="status"></span></p>
+        <p>Click the toolbar fish, draw a rectangle, then read Google Translate.
+          You can move or resize the popup. Its full Google interface needs internet access.</p>
+        <p>Assign “Desktop Text Capture (Instant)” at <b>chrome://extensions/shortcuts</b>.
+          Choose Global scope to use it while reading in WPS.</p>
+      </div>
       <!-- ================= OCR Engine ================= -->
       <div class="settings-section" data-tab-pane="ocr">
         <h1 class="settings-section-title">OCR Engine</h1>
@@ -273,6 +290,7 @@
   <script src="scripts/overlay.js"></script>
   <script src="scripts/options.js"></script>
   <script src="scripts/clipboard-options.js"></script>
+  <script src="scripts/quick-translate-options.js"></script>
 </body>
 
 </html>
