@@ -1,3 +1,11 @@
+# Personal Quick Translate fork
+
+Windows/Chrome setup and the short everyday guide are in [SETUP.md](SETUP.md).
+This fork reuses the official 7.0.16 code and adds automatic translation in one
+reusable Google popup. See [baseline provenance](docs/UPSTREAM_BASELINE.md).
+The personal Windows workflow is awaiting device testing; the original extension
+is the user's confirmed working reference.
+
 # Download Copyfish
 
 Copyfish runs in Chrome, Edge and Firefox:
