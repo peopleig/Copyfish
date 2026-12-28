@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Personal fork, 2026-12-28. GPL-2.0; see LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Copyfish Quick Translate</title>
+  <link rel="stylesheet" href="styles/quick-translate.css">
+  <script defer src="scripts/jquery.min.js"></script>
+  <script defer src="scripts/overlay.js"></script>
+  <script defer src="scripts/cs.js"></script>
+  <script defer src="scripts/quick-translate-page.js"></script>
+</head>
+<body>
+  <main>
+    <img src="images/copyfish-48.png" width="48" height="48" alt="">
+    <h1>Quick Translate</h1>
+    <p id="quick-status" role="status" aria-live="polite">Reading text…</p>
+    <p class="hint">Engine 3 reads the selection, then Google Translate opens here.</p>
+    <button id="quick-cancel" type="button">Cancel</button>
+    <button id="quick-settings" type="button">Settings</button>
+  </main>
+  <div hidden aria-hidden="true">
+    <canvas id="ocrext-canOrig" width="0" height="0"></canvas>
+    <canvas id="ocrext-can" width="0" height="0"></canvas>
+    <textarea class="ocrext-ocr-message"></textarea>
+    <div class="ocrext-textoverlay-container"></div>
+  </div>
+</body>
+</html>

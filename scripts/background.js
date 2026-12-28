@@ -1,4 +1,5 @@
-﻿var TAB_AVAILABILITY_TIMEOUT = 150;
+/* Personal fork: Quick Translate routing, 2026-12-28; GPL-2.0. */
+var TAB_AVAILABILITY_TIMEOUT = 150;
 const isFirefox = typeof InstallTrigger !== 'undefined';
 const isFirefoxBrowser = chrome.runtime.getURL('').startsWith('moz-extension://');
 const isChromeBrowser = chrome.runtime.getURL('').startsWith('chrome-extension://');
@@ -51,7 +52,7 @@ if (typeof browser != 'object') {
 	browser = chrome;
 }
 if (typeof importScripts === 'function') {
-	importScripts("crossbrowser.js", "genlib.js", "chromereload.js");
+	importScripts("crossbrowser.js", "genlib.js", "chromereload.js", "quick-translate.js");
 }
 
 /*
@@ -354,8 +355,25 @@ const xmodule2Invoke = (method, params) => {
 		const hostAtCall = xmodule2HostIndex;
 		const id = 'xm2_' + (xmodule2NextId++);
 		return new Promise((resolve, reject) => {
-			xmodule2ResolveList[ id ] = { resolve: resolve, reject: reject };
-			xmodule2Port.postMessage({ id: id, method: method, params: params || {} });
+			const timer = setTimeout(() => {
+				const pending = xmodule2ResolveList[id];
+				delete xmodule2ResolveList[id];
+				if (pending) pending.reject(new Error('XModule2 timed out: ' + method));
+				// Release a stuck selector/host before another capture can start.
+				const stuck = xmodule2Port;
+				xmodule2Port = null;
+				Object.keys(xmodule2ResolveList).forEach(key => {
+					xmodule2ResolveList[key].reject(new Error('XModule2 disconnected after timeout'));
+					delete xmodule2ResolveList[key];
+				});
+				if (stuck) stuck.disconnect();
+			}, method === 'select_region' ? 120000 : 30000);
+			xmodule2ResolveList[ id ] = {
+				resolve: value => { clearTimeout(timer); resolve(value); },
+				reject: err => { clearTimeout(timer); reject(err); }
+			};
+			try { xmodule2Port.postMessage({ id: id, method: method, params: params || {} }); }
+			catch (err) { delete xmodule2ResolveList[id]; clearTimeout(timer); reject(err); }
 		}).catch(err => {
 			if (!xmodule2EverConnected && xmodule2HostIndex > hostAtCall) {
 				return xmodule2Invoke(method, params);
@@ -844,6 +862,40 @@ const captureDesktopFile = (tabId) => {
 	});
 };
 
+const quickOcrRequests = new Map();
+const quickTranslate = CopyfishQuickTranslate.createController(chrome, async () => {
+	// Use v7's direct picker. Report unsupported hosts rather than silently adding a second crop.
+	let file;
+	let received = false;
+	try {
+		file = await captureViaHostSelector();
+		if (typeof file !== 'string' || !file) throw new Error('The helper returned no capture file');
+		const data = await xmodule2ReadFileAsDataUrl(file);
+		if (!data) throw new Error('Could not read the capture file');
+		received = true;
+		return data;
+	} finally {
+		if (received) {
+			const deleted = await xmodule2Invoke('delete_file', { path: file });
+			if (!deleted) throw new Error('The helper could not delete its temporary capture file');
+		}
+	}
+});
+chrome.windows.onRemoved.addListener(id => {
+	const pending = quickOcrRequests.get(id);
+	if (pending) pending.abort();
+	quickOcrRequests.delete(id);
+	quickTranslate.removed(id).catch(() => {});
+});
+chrome.windows.onBoundsChanged.addListener(win => quickTranslate.remember(win).catch(() => {}));
+function startQuickTranslate() {
+	quickTranslate.start().catch(() => {});
+}
+async function quickOrLegacy(tab) {
+	if ((await quickTranslate.prefs()).quickTranslateEnabled) startQuickTranslate();
+	else openWhatsNewIfPending().then(opened => { if (!opened) onActionClcik(tab); });
+}
+
 function captureScreen(beforeCb, afterCb, tabId) {
 
 	// Native selection UI per OS (see captureDesktopFile); every capture is a
@@ -1137,9 +1189,7 @@ const onActionClcik = (tab) => {
 }
 
 browser.action.onClicked.addListener(function (tab) {
-	openWhatsNewIfPending().then(function (opened) {
-		if (!opened) onActionClcik(tab);
-	});
+	quickOrLegacy(tab);
 });
 
 // ensure the config is available before doing anything else
@@ -1158,6 +1208,18 @@ const url = browser.runtime.getURL('config/config.json');
 let bgMessageHandler = null;
 const bgPendingMessages = [];
 browser.runtime.onMessage.addListener(function (request, sender, sendResponse) {
+	if (sender.id !== chrome.runtime.id) return;
+	if (request.evt === 'quick-reset-popup' && sender.url?.split('#')[0] === chrome.runtime.getURL('options.html')) {
+		quickTranslate.reset().then(() => sendResponse({ ok: true }), () => sendResponse({ error: 'Could not reset popup.' }));
+		return true;
+	}
+	if (request.evt?.startsWith('quick-')) {
+		if (request.evt === 'quick-cancel') {
+			quickTranslate.allowsOCR({ quickJobId: request.jobId }, sender).then(ok => { if (ok) quickOcrRequests.get(sender.tab?.windowId)?.abort(); });
+		}
+		quickTranslate.message(request, sender).then(sendResponse, () => sendResponse({ error: 'Lookup ended. Start another capture.' }));
+		return true;
+	}
 	if (request.target === 'copyfish-offscreen') return;
 	if (request.evt === 'copy') {
 		copyTextToClipboard(request.text).then(sendResponse, () => sendResponse({ success: false }));
@@ -1170,12 +1232,34 @@ browser.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 let bgCommandHandler = null;
 const bgPendingCommands = [];
 chrome.commands.onCommand.addListener(function (command, tab) {
+	if (command === 'desktop-text-capture-instant') {
+		quickTranslate.prefs().then(p => {
+			if (p.quickTranslateEnabled) startQuickTranslate();
+			else if (bgCommandHandler) bgCommandHandler(command, tab);
+			else bgPendingCommands.push([command, tab]);
+		});
+		return;
+	}
 	if (bgCommandHandler) return bgCommandHandler(command, tab);
 	bgPendingCommands.push([ command, tab ]);
 });
 let bgMenuHandler = null;
 const bgPendingMenuClicks = [];
 browser.contextMenus.onClicked.addListener(function (info, tab) {
+	if (info.menuItemId === 'quick-settings') { chrome.runtime.openOptionsPage(); return; }
+	if (info.menuItemId === 'quick-reset') { quickTranslate.reset().catch(() => {}); return; }
+	if (info.menuItemId === 'quick-en' || info.menuItemId === 'quick-hi') {
+		chrome.storage.local.set({ quickTranslateTarget: info.menuItemId === 'quick-hi' ? 'hi' : 'en' });
+		return;
+	}
+	if (info.menuItemId === 'capture-desktop') {
+		quickTranslate.prefs().then(p => {
+			if (p.quickTranslateEnabled) startQuickTranslate();
+			else if (bgMenuHandler) bgMenuHandler(info, tab);
+			else bgPendingMenuClicks.push([info, tab]);
+		});
+		return;
+	}
 	if (bgMenuHandler) return bgMenuHandler(info, tab);
 	bgPendingMenuClicks.push([ info, tab ]);
 });
@@ -1883,9 +1967,19 @@ fetch(url)
 				});
 				return true;
 			} else if (request.evt === 'fetch-ocr') {
+				(async () => {
+				if (request.quickJobId && !await quickTranslate.allowsOCR(request, sender)) { sendResponse({ type: 'error' }); return; }
+				if (!appConfig.ocr_api_list.some(server => server.ocr_api_url === request.url)) {
+					sendResponse({ type: 'error' }); return;
+				}
+				if (request.quickJobId && (sender.url?.split('?')[0] !== chrome.runtime.getURL('quick-translate.html') ||
+					new URL(sender.url).searchParams.get('job') !== request.quickJobId)) {
+					sendResponse({ type: 'error' }); return;
+				}
 				// OCR HTTP request made here (service worker) so the Origin header is the
 				// extension origin, not the page origin — avoids CORS rejection from OCR servers.
 				var controller = new AbortController();
+				if (request.quickJobId) quickOcrRequests.set(tab.windowId, controller);
 				var timeoutId = setTimeout(function() { controller.abort(); }, request.timeout || 15000);
 				var parts = request.base64image.split(',');
 				var mimeType = parts[0].split(':')[1].split(';')[0];
@@ -1903,6 +1997,7 @@ fetch(url)
 				fetch(request.url, { method: 'POST', body: fd, headers: { 'apikey': request.apikey }, signal: controller.signal })
 					.then(function(r) {
 						clearTimeout(timeoutId);
+						if (quickOcrRequests.get(tab.windowId) === controller) quickOcrRequests.delete(tab.windowId);
 						if (!r.ok) {
 							r.json().then(function(body) {
 								sendResponse({ type: 'http-error', status: r.status, body: body });
@@ -1915,8 +2010,10 @@ fetch(url)
 					})
 					.catch(function(err) {
 						clearTimeout(timeoutId);
+						if (quickOcrRequests.get(tab.windowId) === controller) quickOcrRequests.delete(tab.windowId);
 						sendResponse({ type: err.name === 'AbortError' ? 'timeout' : 'error' });
 					});
+				})().catch(() => sendResponse({ type: 'error' }));
 				return true;
 			} else if (request.evt === 'translateDesktopCapturedImage') {
 				browser.tabs.sendMessage(sender.tab.id, {
@@ -2086,38 +2183,32 @@ const invertSlashes = str => {
 };
 
 
-browser.runtime.onInstalled.addListener(function (object) {
-	onInstallActiveTab();
-	if (object.reason === browser.runtime.OnInstalledReason.INSTALL) {
-		if (isFirefoxBrowser) {
-			// if firefox then clear the already stored storage if any 
-			try {
-				browser.storage.sync.clear();
-			}
-			catch (err) {
-
-			}
-		}
-		// Open page after installation
-		browser.tabs.create({
-			url: "https://ocr.space/copyfish/welcome?b=" + (isFirefoxBrowser ? "firefox" : "chrome")
-		});
-		updateIcons();
-	} else if (object.reason === browser.runtime.OnInstalledReason.UPDATE) {
-		// Persist so the flag survives service worker restarts; the page is
-		// opened on the next icon click (see openWhatsNewIfPending).
-		isUpdated = true;
-		browser.storage.local.set({ [WHATSNEW_FLAG]: true });
-		updateIcons();
-	}
+browser.runtime.onInstalled.addListener(function () {
+	browser.storage.local.remove(WHATSNEW_FLAG);
+	isUpdated = false;
+	updateIcons();
 });
-
 
 //detect file access status
 browser.extension.isAllowedFileSchemeAccess((status) => {
 	browser.storage.sync.set({ fileAccessStatus: isFirefox ? true : status });
 })
 // Open page after uninstall
-browser.runtime.setUninstallURL("https://ocr.space/copyfish/why?b=chrome");
+browser.runtime.setUninstallURL('');
 
 
+
+// Small personal-fork controls, independent of the legacy OCR menus.
+quickTranslate.prefs().then(p => {
+	for (const [id, title] of [['quick-settings', 'Quick Translate settings'], ['quick-reset', 'Reset translation popup']]) {
+		chrome.contextMenus.create({ id, title, contexts: ['action'] }, () => chrome.runtime.lastError);
+	}
+	for (const [lang, title] of [['en', 'Translate to English'], ['hi', 'Translate to हिन्दी']]) {
+		chrome.contextMenus.create({ id: 'quick-' + lang, title, type: 'radio', checked: p.quickTranslateTarget === lang, contexts: ['action'] }, () => chrome.runtime.lastError);
+	}
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+	if (area === 'local' && changes.quickTranslateTarget) {
+		for (const lang of ['en', 'hi']) chrome.contextMenus.update('quick-' + lang, { checked: changes.quickTranslateTarget.newValue === lang }, () => chrome.runtime.lastError);
+	}
+});

@@ -1,3 +1,4 @@
+/* Personal fork: compact Engine 3 adapter, 2026-12-28; GPL-2.0. */
 /* globals jQuery, unescape, componentHandler */
 
 (function ($) {
@@ -7,6 +8,8 @@
 	var isFirefox = typeof InstallTrigger !== 'undefined';
 	var appName = 'Copyfish'; //browser.i18n.getMessage('appShortName');
 	var appShortName = 'Copyfish';
+	var QUICK_TRANSLATE = location.href.split('?')[0] === browser.runtime.getURL('quick-translate.html');
+	var _quickOutcome = null;
 	var $ready;
 	var HTMLSTRCOPY;
 	var APPCONFIG;
@@ -209,6 +212,7 @@
 		};
 
 		var _drawEngineSelector = function () {
+			if (QUICK_TRANSLATE) return;
 			var localOcrInstalled = OPTIONS.localOcrInstalled;
 			var $btnContainer = $('.ocrext-quickselect-btn-container');
 			$btnContainer.empty();
@@ -620,6 +624,11 @@
 				// unset value must resolve to the default here or the first OCR
 				// never starts - spinner and "N/A" forever
 				if (!opts.ocrEngine) opts.ocrEngine = 'OcrSpaceSecond';
+				if (QUICK_TRANSLATE) {
+					opts.ocrEngine = 'OcrSpaceThird';
+					opts.visualCopyTextOverlay = false;
+					opts.copyAfterProcess = false;
+				}
 				OPTIONS = opts;
 				// set the global options here
 				$optsDfd.resolve();
@@ -797,6 +806,7 @@
 		img.onload = function () {
 			$imageLoadDfd.resolve();
 		};
+		img.onerror = function () { $captureComplete.reject(new Error('Could not read the captured image.')); };
 		img.crossOrigin = "anonymous";
 		img.src = image_parse_mode ? imageUrl : response.dataURL;
 		$imageLoadDfd
@@ -916,6 +926,7 @@
 		if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
 		var ocrMsg = {
 			evt: 'fetch-ocr',
+			quickJobId: QUICK_TRANSLATE ? new URL(location.href).searchParams.get('job') : undefined,
 			fileName: postData.fileName,
 			OCREngine: third_engine ? "3" : (second_engine ? "2" : "1"),
 			isTable: !!(OPTIONS && OPTIONS.useTableOcr && !third_engine),
@@ -1193,6 +1204,7 @@ function adjustHeightScreenCapture() {
 						OCRTranslator.enableContent();
 						return;
 					}
+					if (QUICK_TRANSLATE) _quickOutcome = { error: String(err.message || err.stat || 'OCR failed. Try another capture.') };
 					OCRTranslator.setStatus('error', err.stat);
 					// per spec, display OCR error messages inside OCR text field
 					if (err.type === 'OCR') {
@@ -1212,10 +1224,13 @@ function adjustHeightScreenCapture() {
 					// OCR finished (either way) - stop the engine-switch and redo spinners
 					$('.ocrext-engine-btn').removeClass('ocrext-engine-busy');
 					$('.ocrext-ocr-sendocr').removeClass('ocrext-busy');
-					onOCRCopy(true)
+					if (QUICK_TRANSLATE) {
+						document.dispatchEvent(new CustomEvent('copyfish-quick-result', { detail: _quickOutcome || { error: 'OCR was cancelled.' } }));
+					} else { onOCRCopy(true); }
 				});
 			$ocr
 			.done(function (text, overlayInfo, opts = {}) {
+				if (QUICK_TRANSLATE) _quickOutcome = { text: text };
 				$('.ocrext-ocr-message')
 				.val(text)
 				.trigger('ocrResultChanged');
@@ -1253,7 +1268,7 @@ return false;
 			_ocrCancelled = false;
 			_currentOcrXhr = null;
 			OCRTranslator.disableContent();
-			OCRTranslator.checkDesktopCaptureModule();
+			if (!QUICK_TRANSLATE) OCRTranslator.checkDesktopCaptureModule();
 			OCRTranslator.setStatus('progress',
 				browser.i18n.getMessage('ocrProgressStatus'), true);
 			_startOcrProgress(ocrStartTime);
@@ -1768,7 +1783,7 @@ return false;
 			var self = this;
 			this._initializing = true;
 			this._initialized = false;
-			let $readyMsgDialog = _bootStrapMessageDialog()
+			let $readyMsgDialog = QUICK_TRANSLATE ? $.Deferred().resolve() : _bootStrapMessageDialog()
 			$ready = _bootStrapResources();
 			// listen to runtime messages from other pages, mainly the background page.
 			// kept by reference so the stale-instance handover can unhook it
@@ -2432,4 +2447,24 @@ _initialize: function () {
 		});
 	});
 	OCRTranslator.init();
+	// Reuse the released canvas/Engine 3 pipeline; no second OCR client.
+	if (QUICK_TRANSLATE) window.CopyfishQuickOCR = {
+		read: function (data) {
+			$ready.done(function () {
+				if (_ocrCancelled) return;
+				OCRTranslator.textOverlay = TextOverlay();
+				isImageParse = true;
+				imageParseData = data;
+				_captureImageOntoCanvas(true, data).done(function () {
+					if (!_ocrCancelled) _processOCRTranslate();
+				}).fail(function () {
+					document.dispatchEvent(new CustomEvent('copyfish-quick-result', { detail: { error: 'Could not read the captured image.' } }));
+				});
+			});
+		},
+		cancel: function () {
+			_ocrCancelled = true;
+			if (_currentOcrXhr) _currentOcrXhr.abort();
+		}
+	};
 }(jQuery));
