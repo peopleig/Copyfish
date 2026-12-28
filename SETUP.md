@@ -4,7 +4,7 @@
    `Documents\Copyfish-Quick-Translate`. Keep that folder after installation.
 2. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose
    **Load unpacked**, and select the folder containing `manifest.json`.
-   It should show **Copyfish Quick Translate (Personal) 7.0.16.1**, ID
+   It should show **Copyfish Quick Translate (Personal) 7.0.16.2**, ID
    `gcigfhklnchhkaocaohciphhlfijjbnf`.
 3. Pin its toolbar fish. Keep the original Copyfish installed for rollback;
    disable its shortcut while testing so the two extensions do not compete.
@@ -43,6 +43,22 @@ setting to keep your preference for future captures. English is the default.
 For WPS, assign **Desktop Text Capture (Instant)** at
 `chrome://extensions/shortcuts` and choose **Global** scope. Chrome must be running.
 Choose a free shortcut there; none is imposed by the fork.
+The user has confirmed that the global shortcut works with WPS in front.
+
+Version 7.0.16.2 adds Chrome's `background` permission for Windows sign-in startup
+and availability after the last Chrome window closes. In `chrome://settings/system`,
+enable **Continue running background apps when Google Chrome is closed** if it is off.
+Use the same Chrome profile that has the extension installed. Opening Chrome for
+normal browsing uses that same instance. Explicitly choosing Exit (or ending the
+process in Task Manager) still stops it; open Chrome again to restore the shortcut.
+
+The user has confirmed that the shortcut works after restarting Windows, without
+manually opening Chrome. The updated manifest also loaded and its permission was
+recognized in an isolated Chromium test (OS background startup disabled there).
+Closing the last normal Chrome window and trying again has not been separately
+reported. This is Chrome background mode, not the
+separate `--headless` browser mode. The extension remains browser-dependent;
+OCR Engine 3 and Google's website remain online services.
 
 The popup contains Google's full website and may need scrolling or a first-use
 consent choice. It is movable, resizable and not always on top of WPS.
@@ -76,7 +92,7 @@ only the fork's origin entry. Keep the shared XModule2 helper installed.
 - Personal fork on Windows: user reports successful helper access after the
   allowlist update, actual OCR and automatic Google Translate opening.
 - **Still needed:** repeated popup reuse, target switching/cancellation,
-  Chrome PDF/WPS shortcuts, display scaling/readability,
+  Chrome PDF capture, last-window-close behavior, display scaling/readability,
   and three comfortable independent lookups by your mom.
 
 For development checks: `node tests/quick-translate.test.cjs`. The optional

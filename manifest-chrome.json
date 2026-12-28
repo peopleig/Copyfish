@@ -46,10 +46,11 @@
     "clipboardRead",
     "clipboardWrite",
     "offscreen",
-    "system.display"
+    "system.display",
+    "background"
   ],
   "short_name": "Quick Translate",
-  "version": "7.0.16.1",
+  "version": "7.0.16.2",
   "web_accessible_resources": [
     {
       "matches": [
